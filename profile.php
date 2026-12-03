@@ -10,6 +10,7 @@ $user = null;
 $fname = '';
 $lname = '';
 $phone = '';
+$wishlistProducts = [];
 $success = $_SESSION['profile_success'] ?? '';
 
 unset($_SESSION['profile_success']);
@@ -18,6 +19,8 @@ $userId = (int) $_SESSION['user_id'];
 
 try {
     require_once __DIR__ . '/includes/db.php';
+    // Load the existing wishlist functions
+require_once __DIR__ . '/includes/wishlist.php';
 
     $stmt = mysqli_prepare(
         $conn,
@@ -41,6 +44,36 @@ try {
     $fname = $user['fname'];
     $lname = $user['lname'];
     $phone = $user['phone'] ?? '';
+
+// Get all products saved by the logged-in user
+$wishlistStmt = mysqli_prepare(
+    $conn,
+    "SELECT
+        p.id,
+        p.title,
+        p.price,
+        p.image,
+        COALESCE(c.name, 'Uncategorized') AS category_name
+     FROM wishlist_items wi
+     INNER JOIN products p
+        ON p.id = wi.product_id
+     LEFT JOIN categories c
+        ON c.id = p.category_id
+     WHERE wi.user_id = ?
+       AND p.admin_hidden = 0
+     ORDER BY wi.created_at DESC"
+);
+
+mysqli_stmt_bind_param($wishlistStmt, 'i', $userId);
+mysqli_stmt_execute($wishlistStmt);
+
+$wishlistProducts = mysqli_fetch_all(
+    mysqli_stmt_get_result($wishlistStmt),
+    MYSQLI_ASSOC
+);
+
+mysqli_stmt_close($wishlistStmt);
+
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = formText('action');
@@ -439,10 +472,81 @@ $initial = $user
             </div>
         </div>
 
-        <div id="wishlistGrid" class="sc-wishlist-grid"
-             aria-live="polite">
-            <p class="sc-wishlist-loading">Loading your saved products...</p>
+<div id="wishlistGrid" class="sc-wishlist-grid"
+     aria-live="polite">
+
+    <?php if (empty($wishlistProducts)): ?>
+
+        <div class="sc-wishlist-empty">
+            <div class="sc-wishlist-empty-icon">♡</div>
+
+            <h3>Your wishlist is empty</h3>
+
+            <p>
+                Explore the marketplace and tap the heart
+                on products you want to save.
+            </p>
+
+            <a class="sc-profile-button"
+               href="index.php#showcaseSection">
+                Explore Products
+            </a>
         </div>
+
+    <?php else: ?>
+
+        <?php foreach ($wishlistProducts as $product): ?>
+
+            <article class="sc-wishlist-item">
+
+                <?php
+                wishlistButton(
+                    (int) $product['id'],
+                    'profile',
+                    true,
+                    'sc-wishlist-remove'
+                );
+                ?>
+
+                <a class="sc-wishlist-product"
+                   href="product-details.php?id=<?= (int) $product['id'] ?>">
+
+                    <img
+                        src="<?= escape($product['image']) ?>"
+                        alt="<?= escape($product['title']) ?>"
+                        loading="lazy"
+                    >
+
+                    <div class="sc-wishlist-info">
+
+                        <span class="sc-wishlist-category">
+                            <?= escape($product['category_name']) ?>
+                        </span>
+
+                        <h3>
+                            <?= escape($product['title']) ?>
+                        </h3>
+
+                        <p class="sc-wishlist-price">
+                            <?= number_format((float) $product['price'], 2) ?>
+                            EGP
+                        </p>
+
+                        <span class="sc-wishlist-view">
+                            View product →
+                        </span>
+
+                    </div>
+                </a>
+
+            </article>
+
+        <?php endforeach; ?>
+
+    <?php endif; ?>
+
+</div>
+
     </section>
 
     <?php endif; ?>
@@ -452,140 +556,7 @@ $initial = $user
 
 <script src="assets/script.js"></script>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const grid = document.getElementById('wishlistGrid');
 
-    if (!grid) return;
-
-    const wishlistKey = 'secondChanceWishlist';
-
-    function getWishlistIds() {
-        try {
-            const saved = JSON.parse(
-                localStorage.getItem(wishlistKey) || '[]'
-            );
-
-            return Array.isArray(saved)
-                ? [...new Set(saved.map(Number).filter(Number.isFinite))]
-                : [];
-        } catch (error) {
-            return [];
-        }
-    }
-
-    function escapeHTML(value) {
-        return String(value ?? '').replace(/[&<>"']/g, function (char) {
-            return {
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#039;'
-            }[char];
-        });
-    }
-
-    function renderWishlist() {
-        const products = window.SC_PRODUCTS || [];
-        const ids = getWishlistIds();
-
-        const savedProducts = ids
-            .map(id => products.find(product => Number(product.id) === id))
-            .filter(Boolean);
-
-        if (savedProducts.length === 0) {
-            grid.innerHTML = `
-                <div class="sc-wishlist-empty">
-                    <div class="sc-wishlist-empty-icon">♡</div>
-                    <h3>Your wishlist is empty</h3>
-                    <p>Explore the marketplace and tap the heart
-                       on products you want to save.</p>
-                    <a class="sc-profile-button"
-                       href="index.php#showcaseSection">
-                        Explore Products
-                    </a>
-                </div>
-            `;
-            return;
-        }
-
-        grid.innerHTML = savedProducts.map(product => `
-            <article class="sc-wishlist-item">
-                <button type="button"
-                        class="sc-wishlist-remove"
-                        data-remove-id="${Number(product.id)}"
-                        aria-label="Remove ${escapeHTML(product.title)} from wishlist"
-                        title="Remove from wishlist">
-                    &times;
-                </button>
-
-                <button type="button"
-                        class="sc-wishlist-product"
-                        data-open-id="${Number(product.id)}">
-                    <img src="${escapeHTML(product.image)}"
-                         alt="${escapeHTML(product.title)}"
-                         loading="lazy">
-
-                    <div class="sc-wishlist-info">
-                        <span class="sc-wishlist-category">
-                            ${escapeHTML(product.majorName)}
-                        </span>
-
-                        <h3>${escapeHTML(product.title)}</h3>
-
-                        <p class="sc-wishlist-price">
-                            ${Number(product.price)} EGP
-                        </p>
-
-                        <span class="sc-wishlist-view">
-                            View product →
-                        </span>
-                    </div>
-                </button>
-            </article>
-        `).join('');
-    }
-
-    grid.addEventListener('click', function (event) {
-        const removeButton = event.target.closest('[data-remove-id]');
-
-        if (removeButton) {
-            const id = Number(removeButton.dataset.removeId);
-            const ids = getWishlistIds().filter(savedId => savedId !== id);
-
-            localStorage.setItem(wishlistKey, JSON.stringify(ids));
-            renderWishlist();
-
-            if (typeof window.showToast === 'function') {
-                window.showToast('Removed from your wishlist.');
-            }
-
-            return;
-        }
-
-        const productButton = event.target.closest('[data-open-id]');
-
-        if (productButton) {
-            const id = Number(productButton.dataset.openId);
-            const product = (window.SC_PRODUCTS || [])
-                .find(item => Number(item.id) === id);
-
-            if (!product) return;
-
-            localStorage.setItem('selectedProduct', JSON.stringify(product));
-
-            window.location.href = 'product-details.php?id=' + id;
-        }
-    });
-
-    window.addEventListener('storage', function (event) {
-        if (event.key === wishlistKey) renderWishlist();
-    });
-
-    renderWishlist();
-});
-</script>
 
 </body>
 </html>
