@@ -66,64 +66,6 @@
   </div>
 </footer>
 
-<!-- Interactive Quick View Modal (Pure CSS/JS) -->
-<div class="modal-overlay" id="quickViewModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-  <div class="modal-dialog">
-    <button class="modal-close-btn" id="modalCloseBtn" aria-label="Close modal">&times;</button>
-    <div class="modal-grid">
-      <div class="modal-image-col">
-        <img id="modalImage" src="" alt="Product Preview">
-      </div>
-      <div class="modal-details-col">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span class="product-category-tag" id="modalCategory">Textbooks</span>
-          <span id="modalCondition" class="badge">Like New</span>
-        </div>
-
-        <h2 id="modalTitle" style="font-size:1.35rem; font-weight:800; color:var(--color-primary); line-height:1.3;">Product Title</h2>
-
-        <div style="display:flex; align-items:center; gap:8px; font-size:0.85rem; color:var(--color-secondary);">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-          <span id="modalLocation">Campus Library</span> • <span id="modalFaculty" style="font-weight:600;">Product Category</span>
-        </div>
-
-        <div class="product-ai-price-tag" style="margin:4px 0;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-          AI Fair Market Estimate: <strong id="modalAiPrice" style="margin-left:4px;">450 – 520 EGP</strong>
-        </div>
-
-        <div style="display:flex; align-items:baseline; gap:10px; margin: 6px 0;">
-          <span id="modalPrice" class="current-price" style="font-size:1.7rem;">450 EGP</span>
-          <span id="modalOriginalPrice" class="original-price">800 EGP</span>
-          <span id="modalDiscount" class="discount-badge">Save 44%</span>
-        </div>
-
-        <p id="modalDescription" style="font-size:0.88rem; color:var(--color-secondary); line-height:1.55; background:var(--color-cream-soft); padding:12px; border-radius:8px; border:1px solid rgba(154,140,152,0.2);">
-          Product description goes here.
-        </p>
-
-        <!-- Seller Info & Status -->
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid rgba(74,78,105,0.1);">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <div style="width:32px; height:32px; border-radius:50%; background:var(--color-primary); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.85rem;">🎓</div>
-            <div>
-              <div id="modalSellerName" style="font-size:0.85rem; font-weight:700; color:var(--color-primary);">Student Seller</div>
-              <div id="modalSellerRating" style="font-size:0.75rem; color:#f57c00;">★ 4.9 Verified Peer</div>
-            </div>
-          </div>
-          <span class="badge" style="background:#e8f5e9; color:#2e7d32; font-size:0.75rem;">Verified Student Listing</span>
-        </div>
-
-        <!-- Quick Offer Form -->
-        <form onsubmit="submitQuickOffer(event)" style="display:flex; gap:10px; margin-top:8px;">
-          <input type="number" id="quickOfferAmount" placeholder="Your offer in EGP..." class="ai-input" style="flex:1; padding:10px 14px; background:var(--color-cream-soft); color:var(--color-primary); border:1px solid rgba(154,140,152,0.3);">
-          <button type="submit" class="btn btn-primary btn-sm" style="padding:10px 20px;">Send Offer</button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-
 <!-- Floating Chatbot Assistant Widget ("chat_bot") -->
 <div class="chatbot-launcher">
   <button class="chatbot-btn" id="chatbotToggle" aria-label="Open Second Chance Campus AI Chatbot" title="Ask Second Chance AI Assistant">
@@ -153,7 +95,7 @@
     <div class="chatbot-chips">
       <button class="chatbot-chip" onclick="handleChatbotChip('pickup')">📍 Safe Meetups</button>
       <button class="chatbot-chip" onclick="handleChatbotChip('price')">✨ AI Fair Price</button>
-      <button class="chatbot-chip" type="button" onclick="(function(){const b=document.getElementById('chatbotBody');if(!b)return;const u=document.createElement('div');u.className='chat-bubble chat-bubble-user';u.textContent='Which product categories are available?';b.appendChild(u);const r=document.createElement('div');r.className='chat-bubble chat-bubble-bot';r.textContent='📦 We organize listings into 5 product categories: Art and Architecture Supplies, Books and Notes, Electronics and Calculators, Lab Equipment, and University Accessories.';b.appendChild(r);b.scrollTop=b.scrollHeight;})()">📦 Product Categories</button>
+      <button class="chatbot-chip" type="button" onclick="handleChatbotChip('categories')">📦 Product Categories</button>
       <button class="chatbot-chip" onclick="handleChatbotChip('how')">🔍 How to Buy</button>
     </div>
   </div>

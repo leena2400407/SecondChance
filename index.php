@@ -283,6 +283,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array(formText('action')
 }
 
 $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
+$slideProducts = array_slice($dbProducts, 0, 6);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -294,6 +295,25 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
   
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="assets/index.css">
+  <style>
+    .hero-card-visual,
+    #liveProductsGrid .product-image-container {
+      height: 230px;
+      padding: 12px;
+      background: linear-gradient(135deg, #faf7f5 0%, #f1eae6 100%);
+      border-bottom: 1px solid rgba(154, 140, 152, 0.14);
+    }
+    .hero-card-visual img,
+    #liveProductsGrid .product-image-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+    .hero-card-body p {
+      min-height: 2.8em;
+    }
+  </style>
 </head>
 <body>
 
@@ -305,7 +325,7 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
        ========================================================================= -->
   <section class="hero-section">
     <div class="container">
-      <div class="hero-grid">
+      <div class="hero-grid"<?= $slideProducts ? '' : ' style="grid-template-columns: 1fr;"' ?>>
         <!-- Hero Left Column -->
         <div class="hero-left">
           <h1 class="hero-title">
@@ -314,7 +334,7 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
           </h1>
 
           <p class="hero-subtitle">
-            The curated student marketplace to buy, sell, or exchange textbooks, Casio calculators, Arduino &amp; electronics kits, and lab gear with verified students in your university.
+            The curated student marketplace to buy and sell textbooks, calculators, electronics kits, and lab gear with fellow students.
           </p>
 
           <!-- Hero CTA Button -->
@@ -341,13 +361,14 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
           </div>
         </div>
 
+        <?php if ($slideProducts): ?>
         <!-- Hero Right Column (Dynamic Campus Product Slideshow) -->
         <div class="hero-right">
           <div class="hero-slideshow-container" id="heroSlideshow">
             <!-- Top Controls & Counter -->
             <div class="slideshow-top-meta">
               <span class="slideshow-counter" id="slideCounter">
-                <span style="color:var(--color-primary); font-weight:800;">1 / 6</span> • Campus Product Showcase
+                <span style="color:var(--color-primary); font-weight:800;">1 / <?= count($slideProducts) ?></span> • Campus Product Showcase
               </span>
               <div class="slideshow-nav-buttons">
                 <button class="slideshow-arrow-btn" id="slidePrevBtn" type="button" aria-label="Previous Slide">
@@ -361,162 +382,48 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
 
             <!-- Slides Track -->
             <div class="slideshow-track">
-              <!-- Slide 1: Arduino Uno Kit -->
-              <div class="hero-slide active" data-index="0">
-                <div class="hero-card-header">
-                  <span class="hero-card-condition">Like New</span>
-                </div>
-                <div class="hero-card-visual">
-                  <img src="https://images.unsplash.com/photo-1553406830-ef2513450d76?auto=format&fit=crop&w=700&q=80" alt="Arduino Uno Complete Kit">
-                  <div class="hero-card-ai-badge">
-                    AI Valued: 490 – 550 EGP
+              <?php foreach ($slideProducts as $idx => $slideItem): ?>
+                <?php
+                $slideId = (int) $slideItem['id'];
+                $slideCond = $conditionMeta[$slideItem['item_condition']] ?? ['label' => 'Pre-Loved', 'class' => 'badge-condition-good'];
+                $slideImage = listingImage($slideItem['image'] ?? '');
+                $slideDesc = mb_strimwidth(trim((string) ($slideItem['description'] ?? '')), 0, 120, '...', 'UTF-8');
+                ?>
+                <div class="hero-slide <?= $idx === 0 ? 'active' : '' ?>" data-index="<?= $idx ?>">
+                  <div class="hero-card-header">
+                    <span class="hero-card-condition <?= escape($slideCond['class']) ?>"><?= escape($slideCond['label']) ?></span>
+                  </div>
+                  <div class="hero-card-visual">
+                    <?php if ($slideImage): ?>
+                      <img src="<?= escape($slideImage) ?>" alt="<?= escape($slideItem['title']) ?>">
+                    <?php else: ?>
+                      <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:var(--color-lavender); font-weight:600;">No photo</div>
+                    <?php endif; ?>
+                  </div>
+                  <div class="hero-card-body">
+                    <h3><?= escape($slideItem['title']) ?></h3>
+                    <p><?= escape($slideDesc) ?></p>
+                  </div>
+                  <div class="hero-card-footer">
+                    <div class="hero-card-price-group">
+                      <span class="hero-card-price"><?= number_format((float) $slideItem['price'], 2) ?> EGP</span>
+                      <span class="hero-card-old-price" style="text-decoration:none;"><?= escape($slideItem['category_name']) ?></span>
+                    </div>
+                    <a href="product-details.php?id=<?= $slideId ?>" class="btn btn-primary btn-sm">View Details</a>
                   </div>
                 </div>
-                <div class="hero-card-body">
-                  <h3>Arduino Uno Rev3 Starter Kit</h3>
-                  <p>Complete with breadboard, ultrasonic sensor, RFID, 16x2 LCD &amp; organizer box. Passed Digital Systems course!</p>
-                </div>
-                <div class="hero-card-footer">
-                  <div class="hero-card-price-group">
-                    <span class="hero-card-price">520 EGP</span>
-                    <span class="hero-card-old-price">Retail: 850 EGP (Save 39%)</span>
-                  </div>
-                  <button class="btn btn-primary btn-sm" onclick="openQuickView(1)">Quick View</button>
-                </div>
-              </div>
-
-              <!-- Slide 2: Casio fx-991EX Calculator -->
-              <div class="hero-slide" data-index="1">
-                <div class="hero-card-header">
-                  <span class="hero-card-condition">Like New</span>
-                </div>
-                <div class="hero-card-visual">
-                  <img src="https://images.unsplash.com/photo-1594980596870-8aa52a78d8cd?auto=format&fit=crop&w=700&q=80" alt="Casio Calculator">
-                  <div class="hero-card-ai-badge">
-                    AI Valued: 450 – 500 EGP
-                  </div>
-                </div>
-                <div class="hero-card-body">
-                  <h3>Casio fx-991EX ClassWiz Calculator</h3>
-                  <p>High-resolution screen, QR code matrix calculation, hard slide case included. Zero scratches on screen!</p>
-                </div>
-                <div class="hero-card-footer">
-                  <div class="hero-card-price-group">
-                    <span class="hero-card-price">480 EGP</span>
-                    <span class="hero-card-old-price">Retail: 750 EGP (Save 36%)</span>
-                  </div>
-                  <button class="btn btn-primary btn-sm" onclick="openQuickView(2)">Quick View</button>
-                </div>
-              </div>
-
-              <!-- Slide 3: Pure Cotton Lab Coat & Dissection Kit -->
-              <div class="hero-slide" data-index="2">
-                <div class="hero-card-header">
-                  <span class="hero-card-condition">Like New</span>
-                </div>
-                <div class="hero-card-visual">
-                  <img src="https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=700&q=80" alt="Medical Lab Coat">
-                  <div class="hero-card-ai-badge">
-                    AI Valued: 320 – 360 EGP
-                  </div>
-                </div>
-                <div class="hero-card-body">
-                  <h3>Cotton Lab Coat + Dissection Kit</h3>
-                  <p>Pure cotton white lab coat (Size L) freshly dry-cleaned, with a 7-piece stainless surgical dissection pouch.</p>
-                </div>
-                <div class="hero-card-footer">
-                  <div class="hero-card-price-group">
-                    <span class="hero-card-price">340 EGP</span>
-                    <span class="hero-card-old-price">Retail: 580 EGP (Save 41%)</span>
-                  </div>
-                  <button class="btn btn-primary btn-sm" onclick="openQuickView(4)">Quick View</button>
-                </div>
-              </div>
-
-              <!-- Slide 4: Rotring Drawing Set -->
-              <div class="hero-slide" data-index="3">
-                <div class="hero-card-header">
-                  <span class="hero-card-condition" style="background:#e3f2fd; color:#1565c0;">Good Condition</span>
-                </div>
-                <div class="hero-card-visual">
-                  <img src="https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=700&q=80" alt="Architecture Drafting Set">
-                  <div class="hero-card-ai-badge">
-                    AI Valued: 460 – 520 EGP
-                  </div>
-                </div>
-                <div class="hero-card-body">
-                  <h3>Rotring Technical Pens &amp; 90cm T-Square</h3>
-                  <p>3 Isograph technical pens (0.2, 0.35, 0.5mm), compass with extension bar, set squares, and acrylic T-square.</p>
-                </div>
-                <div class="hero-card-footer">
-                  <div class="hero-card-price-group">
-                    <span class="hero-card-price">490 EGP</span>
-                    <span class="hero-card-old-price">Retail: 950 EGP (Save 48%)</span>
-                  </div>
-                  <button class="btn btn-primary btn-sm" onclick="openQuickView(5)">Quick View</button>
-                </div>
-              </div>
-
-              <!-- Slide 5: Raspberry Pi 4 Model B -->
-              <div class="hero-slide" data-index="4">
-                <div class="hero-card-header">
-                  <span class="hero-card-condition">Like New</span>
-                </div>
-                <div class="hero-card-visual">
-                  <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=700&q=80" alt="Raspberry Pi 4">
-                  <div class="hero-card-ai-badge">
-                    AI Valued: 1750 – 1950 EGP
-                  </div>
-                </div>
-                <div class="hero-card-body">
-                  <h3>Raspberry Pi 4 (4GB RAM) + Cooler Case</h3>
-                  <p>Includes passive aluminum heatsink case with dual quiet fans, 5V 3A Type-C power adapter, and 32GB MicroSD.</p>
-                </div>
-                <div class="hero-card-footer">
-                  <div class="hero-card-price-group">
-                    <span class="hero-card-price">1850 EGP</span>
-                    <span class="hero-card-old-price">Retail: 2600 EGP (Save 29%)</span>
-                  </div>
-                  <button class="btn btn-primary btn-sm" onclick="openQuickView(3)">Quick View</button>
-                </div>
-              </div>
-
-              <!-- Slide 6: Organic Chemistry Molecular Kit -->
-              <div class="hero-slide" data-index="5">
-                <div class="hero-card-header">
-                  <span class="hero-card-condition">Like New</span>
-                </div>
-                <div class="hero-card-visual">
-                  <img src="https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?auto=format&fit=crop&w=700&q=80" alt="Chemistry Molecular Kit">
-                  <div class="hero-card-ai-badge">
-                    AI Valued: 290 – 330 EGP
-                  </div>
-                </div>
-                <div class="hero-card-body">
-                  <h3>Organic Chemistry Molecular Model Kit</h3>
-                  <p>240 pieces with all atom bonds, removal tool, and protective case for organic chemistry and stereochemistry.</p>
-                </div>
-                <div class="hero-card-footer">
-                  <div class="hero-card-price-group">
-                    <span class="hero-card-price">310 EGP</span>
-                    <span class="hero-card-old-price">Retail: 550 EGP (Save 44%)</span>
-                  </div>
-                  <button class="btn btn-primary btn-sm" onclick="openQuickView(7)">Quick View</button>
-                </div>
-              </div>
+              <?php endforeach; ?>
             </div>
 
             <!-- Dots Pagination -->
             <div class="slideshow-dots" id="slideshowDots">
-              <button class="slide-dot active" data-slide="0" aria-label="Slide 1"></button>
-              <button class="slide-dot" data-slide="1" aria-label="Slide 2"></button>
-              <button class="slide-dot" data-slide="2" aria-label="Slide 3"></button>
-              <button class="slide-dot" data-slide="3" aria-label="Slide 4"></button>
-              <button class="slide-dot" data-slide="4" aria-label="Slide 5"></button>
-              <button class="slide-dot" data-slide="5" aria-label="Slide 6"></button>
+              <?php foreach ($slideProducts as $idx => $slideItem): ?>
+                <button class="slide-dot <?= $idx === 0 ? 'active' : '' ?>" data-slide="<?= $idx ?>" aria-label="Slide <?= $idx + 1 ?>"></button>
+              <?php endforeach; ?>
             </div>
           </div>
         </div>
+        <?php endif; ?>
       </div>
     </div>
   </section>
@@ -701,6 +608,18 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
           });
         });
 
+        const browseAllBtn = document.getElementById('browseAllListingsBtn');
+        if (browseAllBtn) {
+          browseAllBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            selectCategory('all');
+            const showcase = document.getElementById('showcaseSection');
+            if (showcase) {
+              showcase.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          });
+        }
+
         if (sortSelect) {
           sortSelect.addEventListener('change', function () {
             applyCategoryAndSort();
@@ -715,7 +634,7 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
       </script>
 
       <div style="text-align:center; margin-top:48px;">
-        <a href="index.php#showcaseSection" class="btn btn-secondary btn-lg">
+        <a href="index.php#showcaseSection" id="browseAllListingsBtn" class="btn btn-secondary btn-lg">
           Browse All Listings
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>
         </a>
