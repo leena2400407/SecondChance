@@ -152,14 +152,6 @@ if ($productId > 0) {
                         Good finds, fair prices, and a second life for every item.
                     </p>
                 </div>
-
-                <div class="campus-trust">
-                    <span class="trust-icon">✦</span>
-                    <div>
-                        <strong>Campus Marketplace</strong>
-                        <small>Buy smarter. Waste less.</small>
-                    </div>
-                </div>
             </div>
 
             <div class="details-layout">
@@ -221,11 +213,7 @@ if ($productId > 0) {
 
                     <h2 id="detailTitle" class="details-product-title">Product Name</h2>
 
-                    <div class="details-rating-row">
-                        <span class="rating-stars">★★★★★</span>
-                        <strong id="detailRating">5.0</strong>
-                        <span class="rating-label">Seller rating</span>
-                    </div>
+                  
 
                     <!-- Price -->
                     <div class="details-price-card">
@@ -243,13 +231,9 @@ if ($productId > 0) {
                             </span>
                         </div>
 
-                        <div class="price-bottom-row">
-                            <span class="original-price-label">Original price</span>
-                            <del id="detailOriginalPrice">0 EGP</del>
-                        </div>
+                       
 
                    
-    <span class="fair-price-icon">✧</span>
                     </div>
 
                     <!-- Description -->
@@ -333,11 +317,7 @@ if ($productId > 0) {
 
                             <div class="seller-details-info">
                                 <h3 id="detailSellerName">Student Seller</h3>
-                                <p>
-                                    <span class="seller-star">★</span>
-                                    <span id="sellerRatingText">5.0</span>
-                                    <span class="seller-rating-caption">Seller rating</span>
-                                </p>
+                           
                             </div>
 
                         </div>
@@ -436,11 +416,8 @@ if (!product || Number(product.id) !== productId) {
     setText('detailTitle', product.title);
     setText('detailCategory', product.majorName || product.major);
     setText('detailPrice', formatPrice(product.price));
-    setText('detailOriginalPrice', formatPrice(product.originalPrice) + ' EGP');
     setText('detailDescription', product.description);
-    setText('detailRating', formatPrice(product.sellerRating || 0));
     setText('detailSellerName', product.sellerName);
-    setText('sellerRatingText', formatPrice(product.sellerRating || 0));
     setText('specCondition', product.condition);
     setText('specMajor', product.majorName || product.major);
 
