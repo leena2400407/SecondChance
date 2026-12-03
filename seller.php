@@ -63,6 +63,7 @@ function sellerImage($path)
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $inTransaction = false;
+    $action = '';
 
     try {
         if (!validToken()) {
@@ -77,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $action = $_POST['action'] ?? '';
 
-        if (!$id || !in_array($action, ['hide', 'restore', 'sold', 'relist'], true)) {
+        if (!$id || !in_array($action, ['hide', 'restore', 'sold', 'relist', 'delete'], true)) {
             throw new RuntimeException('Choose a valid product action.');
         }
 
@@ -95,6 +96,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $current = $owned[0]['status'];
+
+        if ($action === 'delete') {
+            if ($current === 'reserved') {
+                throw new RuntimeException('Resolve the reservation before deleting this listing.');
+            }
+
+            $statement = sellerStatement(
+                'DELETE FROM products WHERE id = ? AND seller_id = ?',
+                'ii',
+                [$id, $sellerId]
+            );
+            if (mysqli_stmt_affected_rows($statement) !== 1) {
+                throw new RuntimeException('The listing could not be deleted.');
+            }
+            mysqli_stmt_close($statement);
+            mysqli_commit($conn);
+            $inTransaction = false;
+            $_SESSION['seller_flash'] = 'Listing deleted.';
+            header('Location: seller.php', true, 303);
+            exit;
+        }
 
         if ($action === 'hide' && $current !== 'available') {
             throw new RuntimeException('Only available products can be hidden.');
@@ -144,7 +166,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($e instanceof mysqli_sql_exception) {
             error_log($e->getMessage());
-            $errors[] = 'Could not update the listing. Confirm that products.status supports available, hidden and sold, then try again. The PHP error log contains the database error.';
+            if ($action === 'delete') {
+                $errors[] = (int) $e->getCode() === 1451
+                    ? 'This listing has linked records, such as conversations. Use Hide listing if it is available.'
+                    : 'Could not delete the listing. Please try again.';
+            } else {
+                $errors[] = 'Could not update the listing. Confirm that products.status supports available, hidden and sold, then try again. The PHP error log contains the database error.';
+            }
         } else {
             $errors[] = $e->getMessage();
         }
@@ -329,6 +357,13 @@ try {
                                     <a class="button secondary" href="product-details.php?id=<?= (int) $product['id'] ?>">View details</a>
                                     <?php if ($product['status'] !== 'reserved'): ?>
                                         <a class="button secondary" href="product-form.php?id=<?= (int) $product['id'] ?>">Edit listing</a>
+                                        <form method="post" action="seller.php" class="product-action"
+                                              data-confirm="Permanently delete this listing?">
+                                            <input type="hidden" name="csrf_token" value="<?= escape($_SESSION['csrf_token']) ?>">
+                                            <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
+                                            <input type="hidden" name="action" value="delete">
+                                            <button class="secondary" type="submit">Delete listing</button>
+                                        </form>
                                     <?php endif; ?>
                                     <?php
                                     $actions = [

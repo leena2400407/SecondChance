@@ -28,6 +28,38 @@ $price = '';
 $instapay = '';
 $acceptsCod = true;
 
+$sellerId = (int) $_SESSION['user_id'];
+$editId = null;
+
+if (isset($_GET['id'])) {
+    $editId = filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $listing = $editId ? (listingRows(
+        'SELECT category_id, title, item_condition, description, price,
+                instapay_account, accepts_cash, status
+         FROM products WHERE id = ? AND seller_id = ?',
+        'ii',
+        [$editId, $sellerId]
+    )[0] ?? null) : null;
+
+    if (!$listing) {
+        http_response_code(404);
+        exit('Listing not found.');
+    }
+
+    if ($listing['status'] === 'reserved') {
+        http_response_code(409);
+        exit('Resolve the reservation before editing this listing.');
+    }
+
+    $title = $listing['title'];
+    $category = (string) $listing['category_id'];
+    $condition = $listing['item_condition'];
+    $description = $listing['description'];
+    $price = (string) $listing['price'];
+    $instapay = $listing['instapay_account'] ?? '';
+    $acceptsCod = (bool) $listing['accepts_cash'];
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title = formText('title');
     $category = formText('category');
@@ -103,16 +135,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$previewErrors) {
         $imagePath = null;
 
+        $inTransaction = false;
+
         try {
-            $imagePath = listingUpload($_FILES['image'] ?? null);
-            if ($imagePath === null) {
+            $file = $_FILES['image'] ?? null;
+            if ($editId === null || ($file !== null && ($file['error'] ?? null) !== UPLOAD_ERR_NO_FILE)) {
+                $imagePath = listingUpload($file);
+            }
+            if ($editId === null && $imagePath === null) {
                 throw new RuntimeException('Please choose a product image.');
             }
 
-            $sellerId = (int) $_SESSION['user_id'];
             $categoryId = (int) $category;
             $instapayAccount = $instapay === '' ? null : $instapay;
             $acceptsCash = $acceptsCod ? 1 : 0;
+
+            if ($editId !== null) {
+                $conn->begin_transaction();
+                $inTransaction = true;
+
+                $current = listingRows(
+                    'SELECT status FROM products WHERE id = ? AND seller_id = ? FOR UPDATE',
+                    'ii',
+                    [$editId, $sellerId]
+                )[0] ?? null;
+
+                if (!$current || $current['status'] === 'reserved') {
+                    throw new RuntimeException('This listing is no longer available for editing.');
+                }
+
+                $statement = $conn->prepare(
+                    'UPDATE products
+                     SET category_id = ?, title = ?, description = ?, price = ?,
+                         item_condition = ?, image = COALESCE(?, image),
+                         instapay_account = ?, accepts_cash = ?
+                     WHERE id = ? AND seller_id = ?'
+                );
+                $statement->bind_param(
+                    'issssssiii',
+                    $categoryId, $title, $description, $price, $condition,
+                    $imagePath, $instapayAccount, $acceptsCash, $editId, $sellerId
+                );
+                $statement->execute();
+                $conn->commit();
+                $inTransaction = false;
+                $_SESSION['seller_flash'] = 'Listing updated.';
+                header('Location: seller.php', true, 303);
+                exit;
+            }
 
             $statement = $conn->prepare(
                 "INSERT INTO products (
@@ -137,15 +207,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['listing_published'] = true;
             header('Location: product-form.php', true, 303);
             exit;
-        } catch (mysqli_sql_exception $exception) {
+        } catch (RuntimeException $exception) {
+            if ($inTransaction) {
+                $conn->rollback();
+            }
+
             if ($imagePath !== null && is_file(__DIR__ . '/' . $imagePath)) {
                 unlink(__DIR__ . '/' . $imagePath);
             }
 
-            error_log($exception->getMessage());
-            $previewErrors[] = 'Could not save the listing. Please try again.';
-        } catch (RuntimeException $exception) {
-            $previewErrors[] = $exception->getMessage();
+            if ($exception instanceof mysqli_sql_exception) {
+                error_log($exception->getMessage());
+                $previewErrors[] = 'Could not save the listing. Please try again.';
+            } else {
+                $previewErrors[] = $exception->getMessage();
+            }
         }
     }
 }
@@ -161,7 +237,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>List an Item | Second Chance</title>
+    <title><?= $editId !== null ? 'Edit Listing' : 'List an Item' ?> | Second Chance</title>
 
     <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -171,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <main class="container">
     <div class="brand">Second Chance</div>
 
-    <h1>Give your item a second chance.</h1>
+    <h1><?= $editId !== null ? 'Edit listing' : 'Give your item a second chance.' ?></h1>
 
     <p class="subtitle">
         List university-related items and help another student
@@ -294,7 +370,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <div class="field">
-            <label for="image">Product image *</label>
+            <label for="image">Product image<?= $editId === null ? ' *' : ' (optional)' ?></label>
 
             <input
                 type="file"
@@ -302,10 +378,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 name="image"
                 accept="image/jpeg,image/png,image/webp"
                 aria-describedby="imageHint"
-                required
+                <?= $editId === null ? 'required' : '' ?>
             >
 
             <small id="imageHint" class="hint">
+                <?php if ($editId !== null): ?>Leave blank to keep the current image.<?php endif; ?>
                 JPG, PNG or WEBP. Maximum size: 5 MB.
                 Maximum dimensions: 12000 pixels per side.
             </small>
@@ -351,7 +428,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </label>
         </div>
 
-        <button type="submit">List Item</button>
+        <button type="submit"><?= $editId !== null ? 'Save Changes' : 'List Item' ?></button>
 
         <div id="errorMessages" role="alert"></div>
         <div id="successMessage" role="status"></div>
@@ -579,7 +656,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
         }
 
-        const fileError = checkImageFile(imageInput.files[0]);
+        const fileError = imageInput.required || imageInput.files.length
+            ? checkImageFile(imageInput.files[0])
+            : "";
 
         if (fileError) {
             errors.push(fileError);
@@ -599,7 +678,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Submit the validated form to PHP.
         successMessage.textContent =
-            "Publishing listing...";
+            "Saving listing...";
     });
 })();
 </script>
