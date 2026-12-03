@@ -1,20 +1,12 @@
-
 <?php
 require_once __DIR__ . '/auth.php';
 
 $isLoggedIn = isLoggedIn();
-
-$rawName = $isLoggedIn
-    ? ($_SESSION['fname'] ?? 'Student')
-    : '';
-
+$isAdminUser = isAdmin();
+$rawName = $isLoggedIn ? ($_SESSION['fname'] ?? 'Student') : '';
 $userName = escape($rawName);
-
 $userFirstInitial = $isLoggedIn
-    ? escape(mb_strtoupper(
-        mb_substr($rawName, 0, 1, 'UTF-8'),
-        'UTF-8'
-    ))
+    ? escape(mb_strtoupper(mb_substr($rawName, 0, 1, 'UTF-8'), 'UTF-8'))
     : '';
 ?>
 
@@ -22,15 +14,14 @@ $userFirstInitial = $isLoggedIn
 <div class="top-bar">
     <div class="container top-bar-content">
         <div class="top-bar-message">
-            <span class="top-bar-badge">🎓 Campus Verified</span>
             <span>
                 Student-to-Student Pre-Loved Marketplace
                 • Safe Campus Meetups • No Listing Fees
             </span>
         </div>
-        <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
+        <?php if ($isAdminUser): ?>
             <div class="top-bar-links">
-            <a href="adminlogin.php">🛡️ Admin Portal</a>
+                <a href="adminlogin.php">🛡️ Admin Portal</a>
             </div>
         <?php endif; ?>
     </div>
@@ -80,7 +71,7 @@ $userFirstInitial = $isLoggedIn
 
                 <li>
                     <a href="index.php#categoriesSection" class="nav-link">
-                        Majors &amp; Faculties
+                        Categories
                     </a>
                 </li>
 

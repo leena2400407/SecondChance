@@ -1,71 +1,66 @@
 <!-- Site Footer -->
-<footer class="site-footer">
+<footer class="site-footer" style="padding: 36px 0 20px;">
   <div class="container">
-    <div class="footer-grid">
+    <div class="footer-grid" style="gap: 28px; margin-bottom: 24px; align-items: start;">
       <!-- Col 1: About Second Chance -->
-      <div class="footer-col-about">
+      <div class="footer-col-about" style="gap: 10px;">
         <div class="brand-logo" style="text-decoration:none;">
           <div class="logo-symbol">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
               <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
               <path d="M12 6v6"></path>
               <path d="M9 9h6"></path>
             </svg>
           </div>
-          <span class="footer-logo-title">Second<span>Chance</span></span>
+          <span class="footer-logo-title" style="font-size: 1.2rem;">Second<span>Chance</span></span>
         </div>
-        <p class="footer-about-text">
-          The curated student-to-student marketplace for textbooks, calculators, Arduino kits, electronic components, and medical lab coats. Save money, reduce waste, and connect with peers inside your university.
+        <p class="footer-about-text" style="font-size: 0.84rem; line-height: 1.5; margin: 0;">
+          A peer-to-peer marketplace for students to buy, sell, and pass forward course books, calculators, and lab gear.
         </p>
-        <div style="display:flex; gap:10px; margin-top:8px;">
-          <span class="top-bar-badge" style="background:rgba(201,173,167,0.2); color:var(--color-rose);">🔒 University Verified Only</span>
-        </div>
       </div>
 
       <!-- Col 2: Marketplace Links -->
       <div class="footer-col">
-        <h4>Marketplace</h4>
-        <ul class="footer-links">
-          <li><a href="index.php#showcaseSection">All Course Items</a></li>
-          <li><a href="#categoriesSection">Academic Majors</a></li>
+        <h4 style="font-size: 0.82rem; margin-bottom: 12px;">Marketplace</h4>
+        <ul class="footer-links" style="display: grid; gap: 8px; font-size: 0.85rem;">
+          <li><a href="index.php#showcaseSection">Browse Listings</a></li>
+          <li><a href="index.php#categoriesSection">Categories</a></li>
           <li><a href="product-form.php">Post a Listing</a></li>
-          <li><a href="#aiPriceSection">AI Fair Price Tool</a></li>
+          <li><a href="index.php#aiPriceSection">AI Fair Price Tool</a></li>
         </ul>
       </div>
 
-      <!-- Col 3: Student Hub -->
+      <!-- Col 3: Account -->
       <div class="footer-col">
-        <h4>Student Hub</h4>
-        <ul class="footer-links">
-          <li><a href="login.php">Student Login</a></li>
+        <h4 style="font-size: 0.82rem; margin-bottom: 12px;">Account</h4>
+        <ul class="footer-links" style="display: grid; gap: 8px; font-size: 0.85rem;">
+          <li><a href="login.php">Login</a></li>
           <li><a href="signup.php">Create Account</a></li>
           <li><a href="seller.php">Seller Portal</a></li>
-          <li><a href="#howItWorksSection">Safe Campus Meetups</a></li>
+          <li><a href="chat.php">Messages</a></li>
         </ul>
       </div>
 
-      <!-- Col 4: Campus Safety & Trust -->
+      <!-- Col 4: Support & Safety -->
       <div class="footer-col">
-        <h4>Campus Trust</h4>
-        <p style="font-size:0.86rem; color:var(--color-lavender); line-height:1.55; margin-bottom:12px;">
-          All listings and transactions are conducted directly between verified university students on campus premises in safe, public student areas.
-        </p>
-        <div style="font-size:0.8rem; color:var(--color-rose); font-weight:600;">
-          📍 Top Meetup Spots: Central Library • Student Lounge • Main Hall Cafeteria
-        </div>
+        <h4 style="font-size: 0.82rem; margin-bottom: 12px;">Safety &amp; Guide</h4>
+        <ul class="footer-links" style="display: grid; gap: 8px; font-size: 0.85rem;">
+          <li><a href="index.php#howItWorksSection">How It Works</a></li>
+          <li><a href="index.php#testimonialsSection">Student Reviews</a></li>
+          <li><a href="profile.php">My Profile</a></li>
+        </ul>
       </div>
     </div>
 
     <!-- Footer Bottom Row -->
-    <div class="footer-bottom">
+    <div class="footer-bottom" style="padding-top: 16px; font-size: 0.8rem;">
       <div>
-        &copy; <?= date('Y') ?> <strong>Second Chance Marketplace</strong>. All rights reserved.
+        &copy; <?= date('Y') ?> <strong>Second Chance</strong>. All rights reserved.
       </div>
-      <div style="display:flex; gap:20px; align-items:center;">
-        <a href="#" style="color:var(--color-lavender); font-size:0.82rem; text-decoration:none;">Privacy Policy</a>
-        <a href="#" style="color:var(--color-lavender); font-size:0.82rem; text-decoration:none;">Terms of Use</a>
-        <span style="color:var(--color-lavender); font-size:0.82rem;">University Verified Platform</span>
+      <div style="display:flex; gap:18px; align-items:center;">
+        <a href="#" style="color:var(--color-lavender); font-size:0.8rem; text-decoration:none;">Privacy Policy</a>
+        <a href="#" style="color:var(--color-lavender); font-size:0.8rem; text-decoration:none;">Terms of Use</a>
       </div>
     </div>
   </div>
@@ -89,7 +84,7 @@
 
         <div style="display:flex; align-items:center; gap:8px; font-size:0.85rem; color:var(--color-secondary);">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-          <span id="modalLocation">Campus Library</span> • <span id="modalFaculty" style="font-weight:600;">Faculty of Engineering</span>
+          <span id="modalLocation">Campus Library</span> • <span id="modalFaculty" style="font-weight:600;">Product Category</span>
         </div>
 
         <div class="product-ai-price-tag" style="margin:4px 0;">
@@ -158,7 +153,7 @@
     <div class="chatbot-chips">
       <button class="chatbot-chip" onclick="handleChatbotChip('pickup')">📍 Safe Meetups</button>
       <button class="chatbot-chip" onclick="handleChatbotChip('price')">✨ AI Fair Price</button>
-      <button class="chatbot-chip" onclick="handleChatbotChip('majors')">🎓 Academic Majors</button>
+      <button class="chatbot-chip" type="button" onclick="(function(){const b=document.getElementById('chatbotBody');if(!b)return;const u=document.createElement('div');u.className='chat-bubble chat-bubble-user';u.textContent='Which product categories are available?';b.appendChild(u);const r=document.createElement('div');r.className='chat-bubble chat-bubble-bot';r.textContent='📦 We organize listings into 5 product categories: Art and Architecture Supplies, Books and Notes, Electronics and Calculators, Lab Equipment, and University Accessories.';b.appendChild(r);b.scrollTop=b.scrollHeight;})()">📦 Product Categories</button>
       <button class="chatbot-chip" onclick="handleChatbotChip('how')">🔍 How to Buy</button>
     </div>
   </div>

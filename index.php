@@ -1,5 +1,236 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/db.php';
+
+$studentCount = 0;
+$rehomedCount = 0;
+$savedTotal = 0.0;
+
+try {
+    $userRow = $conn->query("SELECT COUNT(*) AS total FROM users WHERE role = 'user'")->fetch_assoc();
+    $studentCount = (int) ($userRow['total'] ?? 0);
+
+    $productRow = $conn->query(
+        "SELECT COUNT(*) AS sold_count, COALESCE(SUM(price), 0) AS sold_total
+         FROM products
+         WHERE status = 'sold' AND admin_hidden = 0"
+    )->fetch_assoc();
+    $rehomedCount = (int) ($productRow['sold_count'] ?? 0);
+    $savedTotal = (float) ($productRow['sold_total'] ?? 0);
+} catch (mysqli_sql_exception $e) {
+    error_log($e->getMessage());
+}
+
+$reviews = [
+    [
+        'id' => '',
+        'name' => 'Mariam Khaled',
+        'quote' => 'I listed my Casio fx-991EX calculator after finishing my Math 3 midterm. The AI suggested 450 EGP, a sophomore messaged me that same evening, and we met at the engineering library. Super smooth!',
+        'can_edit' => false,
+    ],
+];
+
+$reviewsFile = __DIR__ . '/data/reviews.json';
+$reviewErrors = [];
+$reviewFlash = $_SESSION['review_flash'] ?? '';
+unset($_SESSION['review_flash']);
+
+$reviewName = isLoggedIn() ? ($_SESSION['full_name'] ?? $_SESSION['fname'] ?? '') : '';
+$reviewQuote = '';
+$editReviewId = '';
+$showReviewForm = false;
+
+function reviewFallbackId(array $item): string
+{
+    $existingId = $item['id'] ?? '';
+    if (is_string($existingId) && $existingId !== '') {
+        return $existingId;
+    }
+
+    return substr(
+        sha1(($item['name'] ?? '') . '|' . ($item['created_at'] ?? '') . '|' . ($item['quote'] ?? '')),
+        0,
+        16
+    );
+}
+
+function canEditStoredReview(array $item, string $reviewId): bool
+{
+    if (isAdmin()) {
+        return true;
+    }
+
+    $currentUserId = isLoggedIn() ? (int) ($_SESSION['user_id'] ?? 0) : 0;
+    $ownerId = isset($item['user_id']) ? (int) $item['user_id'] : 0;
+
+    if ($ownerId > 0) {
+        return $currentUserId > 0 && $ownerId === $currentUserId;
+    }
+
+    $sessionIds = $_SESSION['my_review_ids'] ?? [];
+    if (is_array($sessionIds) && in_array($reviewId, $sessionIds, true)) {
+        return true;
+    }
+
+    // Allow editing legacy entries saved before IDs/ownership were attached.
+    return empty($item['id']);
+}
+
+function loadStoredReviews(string $filePath): array
+{
+    if (!is_file($filePath)) {
+        return [];
+    }
+
+    $raw = @file_get_contents($filePath);
+    if ($raw === false || trim($raw) === '') {
+        return [];
+    }
+
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        return [];
+    }
+
+    $valid = [];
+    foreach ($decoded as $item) {
+        if (
+            is_array($item)
+            && is_string($item['name'] ?? null)
+            && is_string($item['quote'] ?? null)
+        ) {
+            $id = reviewFallbackId($item);
+            $valid[] = [
+                'id' => $id,
+                'name' => $item['name'],
+                'quote' => $item['quote'],
+                'can_edit' => canEditStoredReview($item, $id),
+            ];
+        }
+    }
+
+    return $valid;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array(formText('action'), ['add_review', 'edit_review'], true)) {
+    $reviewAction = formText('action');
+    $showReviewForm = true;
+    $reviewName = formText('reviewer_name');
+    $reviewQuote = formText('review_quote');
+    $editReviewId = $reviewAction === 'edit_review' ? formText('review_id') : '';
+
+    if (!validToken()) {
+        $reviewErrors[] = 'Please refresh the page and try again.';
+    }
+
+    if ($reviewAction === 'edit_review' && $editReviewId === '') {
+        $reviewErrors[] = 'Invalid review selected for editing.';
+    }
+
+    if (mb_strlen($reviewName) < 2 || mb_strlen($reviewName) > 60) {
+        $reviewErrors[] = 'Name must contain 2 to 60 characters.';
+    }
+
+    if (mb_strlen($reviewQuote) < 10 || mb_strlen($reviewQuote) > 500) {
+        $reviewErrors[] = 'Review must contain 10 to 500 characters.';
+    }
+
+    if (!$reviewErrors) {
+        $dir = dirname($reviewsFile);
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+            $reviewErrors[] = 'Could not prepare the reviews storage folder.';
+        } else {
+            $fp = @fopen($reviewsFile, 'c+');
+            if (!$fp || !flock($fp, LOCK_EX)) {
+                if ($fp) {
+                    fclose($fp);
+                }
+                $reviewErrors[] = 'Could not save your review. Please try again.';
+            } else {
+                $existingRaw = stream_get_contents($fp);
+                $decoded = ($existingRaw !== false && trim($existingRaw) !== '')
+                    ? json_decode($existingRaw, true)
+                    : [];
+                $stored = is_array($decoded) ? $decoded : [];
+
+                if ($reviewAction === 'add_review') {
+                    $newReviewId = bin2hex(random_bytes(8));
+                    array_unshift($stored, [
+                        'id' => $newReviewId,
+                        'user_id' => isLoggedIn() ? (int) $_SESSION['user_id'] : null,
+                        'name' => $reviewName,
+                        'quote' => $reviewQuote,
+                        'created_at' => date('c'),
+                    ]);
+
+                    if (!isset($_SESSION['my_review_ids']) || !is_array($_SESSION['my_review_ids'])) {
+                        $_SESSION['my_review_ids'] = [];
+                    }
+                    $_SESSION['my_review_ids'][] = $newReviewId;
+                } else {
+                    $foundAndUpdated = false;
+                    foreach ($stored as $idx => $item) {
+                        if (!is_array($item)) {
+                            continue;
+                        }
+                        $itemId = reviewFallbackId($item);
+                        if ($itemId === $editReviewId) {
+                            if (!canEditStoredReview($item, $itemId)) {
+                                $reviewErrors[] = 'You can only edit your own review.';
+                                break;
+                            }
+                            $stored[$idx]['id'] = $itemId;
+                            if (!isset($stored[$idx]['user_id']) && isLoggedIn()) {
+                                $stored[$idx]['user_id'] = (int) $_SESSION['user_id'];
+                            }
+                            $stored[$idx]['name'] = $reviewName;
+                            $stored[$idx]['quote'] = $reviewQuote;
+                            $stored[$idx]['updated_at'] = date('c');
+
+                            if (!isset($_SESSION['my_review_ids']) || !is_array($_SESSION['my_review_ids'])) {
+                                $_SESSION['my_review_ids'] = [];
+                            }
+                            if (!in_array($itemId, $_SESSION['my_review_ids'], true)) {
+                                $_SESSION['my_review_ids'][] = $itemId;
+                            }
+                            $foundAndUpdated = true;
+                            break;
+                        }
+                    }
+
+                    if (!$reviewErrors && !$foundAndUpdated) {
+                        $reviewErrors[] = 'The selected review could not be found.';
+                    }
+                }
+
+                if (!$reviewErrors) {
+                    $encoded = json_encode($stored, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+                    if ($encoded === false) {
+                        $reviewErrors[] = 'Could not encode your review.';
+                    } else {
+                        ftruncate($fp, 0);
+                        rewind($fp);
+                        fwrite($fp, $encoded . PHP_EOL);
+                        fflush($fp);
+                    }
+                }
+
+                flock($fp, LOCK_UN);
+                fclose($fp);
+            }
+        }
+
+        if (!$reviewErrors) {
+            $_SESSION['review_flash'] = $reviewAction === 'edit_review'
+                ? 'Your review has been updated.'
+                : 'Thank you! Your review has been added.';
+            header('Location: index.php#testimonialsSection');
+            exit;
+        }
+    }
+}
+
+$reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,11 +256,6 @@ require_once __DIR__ . '/includes/auth.php';
       <div class="hero-grid">
         <!-- Hero Left Column -->
         <div class="hero-left">
-          <div class="hero-tag">
-            <span class="hero-tag-icon"></span>
-            <span>University Only • Safe On-Campus Meetups</span>
-          </div>
-
           <h1 class="hero-title">
             Pass It Forward.<br>
             <em>Save Big</em> on Campus Essentials.
@@ -39,32 +265,25 @@ require_once __DIR__ . '/includes/auth.php';
             The curated student marketplace to buy, sell, or exchange textbooks, Casio calculators, Arduino &amp; electronics kits, and lab gear with verified students in your university.
           </p>
 
-          <!-- Quick Live Search & Filter Bar -->
-          <div class="hero-search-box">
-            <div class="hero-search-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-            </div>
-            <input type="text" id="heroSearchInput" class="hero-search-input" placeholder="Search Arduino Uno, Casio fx-991, Calculus book, Lab coat...">
-            <button class="btn btn-primary btn-sm" id="heroSearchBtn" type="button">
+          <!-- Hero CTA Button -->
+          <div>
+            <a href="#showcaseSection" class="btn btn-primary" id="heroSearchBtn">
               Search Campus
-            </button>
+            </a>
           </div>
 
           <!-- Hero Trust & Impact Counters -->
           <div class="hero-stats-row">
             <div class="stat-item">
-              <span class="stat-num">2,400+</span>
-              <span class="stat-label">Verified Students</span>
+              <span class="stat-num"><?= escape(number_format($studentCount)) ?></span>
+              <span class="stat-label">Registered Students</span>
             </div>
             <div class="stat-item">
-              <span class="stat-num">1,850+</span>
+              <span class="stat-num"><?= escape(number_format($rehomedCount)) ?></span>
               <span class="stat-label">Items Rehomed</span>
             </div>
             <div class="stat-item">
-              <span class="stat-num">320k+</span>
+              <span class="stat-num"><?= escape(number_format($savedTotal, 0)) ?></span>
               <span class="stat-label">EGP Saved in Tuition Gear</span>
             </div>
           </div>
@@ -251,57 +470,21 @@ require_once __DIR__ . '/includes/auth.php';
   </section>
 
   <!-- =========================================================================
-       Academic Majors Categories Section ("Categorized by Majors")
+       Product Categories Section
        ========================================================================= -->
   <section class="categories-section" id="categoriesSection">
     <div class="container">
       <div class="section-header">
         <span class="section-tag">Campus Catalog</span>
-        <h2 class="section-title">Explore by <span>Academic Major</span></h2>
+        <h2 class="section-title">Explore by <span>Category</span></h2>
         <p class="section-desc">
-          Find textbooks, specialized lab gear, hardware kits, and tools tailored directly to your faculty curriculum and semester courses.
+          Find textbooks, calculators, lab gear, art supplies, and everyday campus accessories listed by fellow students.
         </p>
       </div>
 
-      <div class="categories-grid">
-        <!-- Major 1: Engineering -->
-        <div class="category-card" data-category="engineering">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-            </svg>
-          </div>
-          <h3 class="category-title">Engineering</h3>
-          <span class="category-count">165 Items Listed</span>
-        </div>
-
-        <!-- Major 2: Medicine & Health -->
-        <div class="category-card" data-category="medicine">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-            </svg>
-          </div>
-          <h3 class="category-title">Medicine &amp; Health</h3>
-          <span class="category-count">124 Items Listed</span>
-        </div>
-
-        <!-- Major 3: Computer Science & AI -->
-        <div class="category-card" data-category="cs">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-              <line x1="8" y1="21" x2="16" y2="21"></line>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-          </div>
-          <h3 class="category-title">Computer Science &amp; AI</h3>
-          <span class="category-count">140 Items Listed</span>
-        </div>
-
-        <!-- Major 4: Architecture & Design -->
-        <div class="category-card" data-category="architecture">
+      <div class="categories-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));">
+        <!-- Category 1: Art and Architecture Supplies -->
+        <div class="category-card" data-category="art">
           <div class="category-icon-wrapper">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -309,12 +492,38 @@ require_once __DIR__ . '/includes/auth.php';
               <polyline points="2 12 12 17 22 12"></polyline>
             </svg>
           </div>
-          <h3 class="category-title">Architecture &amp; Arts</h3>
-          <span class="category-count">88 Items Listed</span>
+          <h3 class="category-title">Art and Architecture Supplies</h3>
         </div>
 
-        <!-- Major 5: Pharmacy & Sciences -->
-        <div class="category-card" data-category="pharmacy">
+        <!-- Category 2: Books and Notes -->
+        <div class="category-card" data-category="books">
+          <div class="category-icon-wrapper">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+          </div>
+          <h3 class="category-title">Books and Notes</h3>
+        </div>
+
+        <!-- Category 3: Electronics and Calculators -->
+        <div class="category-card" data-category="electronics">
+          <div class="category-icon-wrapper">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+              <line x1="8" y1="6" x2="16" y2="6"></line>
+              <line x1="8" y1="10" x2="10" y2="10"></line>
+              <line x1="14" y1="10" x2="16" y2="10"></line>
+              <line x1="8" y1="14" x2="10" y2="14"></line>
+              <line x1="14" y1="14" x2="16" y2="14"></line>
+              <line x1="8" y1="18" x2="16" y2="18"></line>
+            </svg>
+          </div>
+          <h3 class="category-title">Electronics and Calculators</h3>
+        </div>
+
+        <!-- Category 4: Lab Equipment -->
+        <div class="category-card" data-category="lab">
           <div class="category-icon-wrapper">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M10 2v7.31L4.14 19.53A2 2 0 0 0 5.86 22h12.28a2 2 0 0 0 1.72-2.47L14 9.31V2"></path>
@@ -322,48 +531,45 @@ require_once __DIR__ . '/includes/auth.php';
               <line x1="9" y1="15" x2="15" y2="15"></line>
             </svg>
           </div>
-          <h3 class="category-title">Pharmacy &amp; Science</h3>
-          <span class="category-count">92 Items Listed</span>
+          <h3 class="category-title">Lab Equipment</h3>
         </div>
 
-        <!-- Major 6: Business & Management -->
-        <div class="category-card" data-category="business">
+        <!-- Category 5: University Accessories -->
+        <div class="category-card" data-category="accessories">
           <div class="category-icon-wrapper">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
               <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
             </svg>
           </div>
-          <h3 class="category-title">Business &amp; Mgmt</h3>
-          <span class="category-count">78 Items Listed</span>
+          <h3 class="category-title">University Accessories</h3>
         </div>
       </div>
     </div>
   </section>
 
   <!-- =========================================================================
-       Product Showcase Section (Interactive Live Grid by Major)
+       Product Showcase Section (Interactive Live Grid by Category)
        ========================================================================= -->
   <section class="showcase-section" id="showcaseSection">
     <div class="container">
       <div class="section-header">
-        <span class="section-tag">Campus Major Catalog</span>
-        <h2 class="section-title">Discover <span>Pre-Loved Gear</span> by Major</h2>
+        <span class="section-tag">Campus Catalog</span>
+        <h2 class="section-title">Discover <span>Pre-Loved Gear</span> by Category</h2>
         <p class="section-desc">
-          Browse verified items listed by students in your department. Filter by major, compare against AI suggested price ranges, and arrange a safe campus meetup.
+          Browse items listed by students across categories, compare against AI suggested price ranges, and arrange a safe campus meetup.
         </p>
       </div>
 
-      <!-- Filter Pills Toolbar by Major -->
+      <!-- Filter Pills Toolbar by Category -->
       <div class="showcase-toolbar">
         <div class="filter-pills">
-          <button class="filter-pill active" data-category="all">All Majors</button>
-          <button class="filter-pill" data-category="engineering">Engineering</button>
-          <button class="filter-pill" data-category="medicine">Medicine &amp; Health</button>
-          <button class="filter-pill" data-category="cs">Computer Science &amp; AI</button>
-          <button class="filter-pill" data-category="architecture">Architecture &amp; Arts</button>
-          <button class="filter-pill" data-category="pharmacy">Pharmacy &amp; Science</button>
-          <button class="filter-pill" data-category="business">Business &amp; Mgmt</button>
+          <button class="filter-pill active" data-category="all">All Categories</button>
+          <button class="filter-pill" data-category="art">Art and Architecture Supplies</button>
+          <button class="filter-pill" data-category="books">Books and Notes</button>
+          <button class="filter-pill" data-category="electronics">Electronics and Calculators</button>
+          <button class="filter-pill" data-category="lab">Lab Equipment</button>
+          <button class="filter-pill" data-category="accessories">University Accessories</button>
         </div>
 
         <div class="sort-select-wrapper">
@@ -376,14 +582,12 @@ require_once __DIR__ . '/includes/auth.php';
         </div>
       </div>
 
-      <!-- Products Grid (Populated dynamically via index.js) -->
-      <div class="products-grid" id="productsGrid">
-        <!-- Rendered via JavaScript with rich data -->
-      </div>
+      <!-- Products Grid -->
+      <div class="products-grid"></div>
 
       <div style="text-align:center; margin-top:48px;">
         <a href="index.php#showcaseSection" class="btn btn-secondary btn-lg">
-          Browse All 500+ Campus Listings
+          Browse All Listings
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>
         </a>
       </div>
@@ -601,7 +805,7 @@ require_once __DIR__ . '/includes/auth.php';
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
           </div>
           <h3>Campus Meetup</h3>
-          <p>Meet up safely between lectures at your faculty cafeteria or the campus library to inspect the physical condition.</p>
+          <p>Meet up safely between lectures at the campus cafeteria or the campus library to inspect the physical condition.</p>
         </div>
 
         <!-- Step 4 -->
@@ -620,61 +824,168 @@ require_once __DIR__ . '/includes/auth.php';
   <!-- =========================================================================
        Student Testimonials Section
        ========================================================================= -->
-  <section class="testimonials-section">
+  <section class="testimonials-section" id="testimonialsSection">
     <div class="container">
       <div class="section-header">
         <span class="section-tag">Campus Stories</span>
         <h2 class="section-title">Loved by <span>University Students</span></h2>
         <p class="section-desc">
-          See how students from Engineering, Medicine, and Design save money and make peer connections every semester.
+          See how students save money on books, electronics, lab equipment, art supplies, and accessories every semester.
         </p>
       </div>
 
-      <div class="testimonials-grid">
-        <!-- Testimonial 1 -->
-        <div class="testimonial-card">
-          <p class="testimonial-quote">
-            "I listed my Casio fx-991EX calculator after finishing my Math 3 midterm. The AI suggested 450 EGP, a sophomore messaged me that same evening, and we met at the engineering library. Super smooth!"
-          </p>
-          <div class="student-author">
-            <div class="student-avatar">M</div>
-            <div class="student-info">
-              <h4>Mariam Khaled</h4>
-              <p>Faculty of Engineering (3rd Year)</p>
-            </div>
-          </div>
+      <?php if ($reviewFlash !== ''): ?>
+        <div role="status" style="max-width:640px; margin:0 auto 24px; padding:12px 18px; border-radius:10px; background:#e9f3eb; color:#25452e; font-size:0.9rem; font-weight:600; text-align:center;">
+          <?= escape($reviewFlash) ?>
         </div>
+      <?php endif; ?>
 
-        <!-- Testimonial 2 -->
-        <div class="testimonial-card">
-          <p class="testimonial-quote">
-            "Buying brand-new lab coats and histology dissection kits was way too costly for a single semester. I got both on Second Chance for 340 EGP from a 4th-year med senior in pristine condition."
-          </p>
-          <div class="student-author">
-            <div class="student-avatar">Z</div>
-            <div class="student-info">
-              <h4>Ziad Mostafa</h4>
-              <p>Faculty of Medicine (1st Year)</p>
+      <div class="testimonials-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+        <?php foreach ($reviews as $review): ?>
+          <?php $initial = mb_strtoupper(mb_substr($review['name'], 0, 1, 'UTF-8'), 'UTF-8'); ?>
+          <div class="testimonial-card">
+            <p class="testimonial-quote">
+              "<?= escape($review['quote']) ?>"
+            </p>
+            <div class="student-author" style="justify-content: space-between; width: 100%;">
+              <div style="display:flex; align-items:center; gap:12px;">
+                <div class="student-avatar"><?= escape($initial) ?></div>
+                <div class="student-info">
+                  <h4><?= escape($review['name']) ?></h4>
+                </div>
+              </div>
+              <?php if (!empty($review['can_edit']) && $review['id'] !== ''): ?>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm edit-review-btn"
+                  data-review-id="<?= escape($review['id']) ?>"
+                  data-review-name="<?= escape($review['name']) ?>"
+                  data-review-quote="<?= escape($review['quote']) ?>"
+                  style="padding:5px 12px; font-size:0.78rem;"
+                >
+                  Edit
+                </button>
+              <?php endif; ?>
             </div>
           </div>
-        </div>
+        <?php endforeach; ?>
+      </div>
 
-        <!-- Testimonial 3 -->
-        <div class="testimonial-card">
-          <p class="testimonial-quote">
-            "Finding my Rotring technical pens and drafting board from an architecture senior saved me over 450 EGP compared to bookstore prices. Super smooth and trusted on campus!"
-          </p>
-          <div class="student-author">
-            <div class="student-avatar">H</div>
-            <div class="student-info">
-              <h4>Hana El-Sayed</h4>
-              <p>Faculty of Applied Arts (2nd Year)</p>
-            </div>
+      <div style="text-align:center; margin-top:32px;">
+        <button type="button" class="btn btn-secondary btn-lg" id="toggleReviewFormBtn" aria-expanded="<?= $showReviewForm ? 'true' : 'false' ?>" aria-controls="addReviewCard">
+          + Add a Review
+        </button>
+      </div>
+
+      <div id="addReviewCard" <?= $showReviewForm ? '' : 'hidden' ?> style="max-width:620px; margin:24px auto 0; background:var(--color-cream-soft); border:1px solid rgba(154, 140, 152, 0.25); border-radius:var(--radius-md); padding:26px;">
+        <h3 id="reviewFormHeading" style="margin:0 0 14px; font-size:1.15rem; font-weight:800; color:var(--color-primary);">
+          <?= $editReviewId !== '' ? 'Edit Your Review' : 'Share Your Campus Experience' ?>
+        </h3>
+
+        <?php if ($reviewErrors): ?>
+          <div role="alert" style="margin-bottom:14px; padding:12px 16px; border-radius:8px; background:#f9e9eb; color:#84293a; font-size:0.86rem;">
+            <ul style="margin:0; padding-left:18px;">
+              <?php foreach ($reviewErrors as $err): ?>
+                <li><?= escape($err) ?></li>
+              <?php endforeach; ?>
+            </ul>
           </div>
-        </div>
+        <?php endif; ?>
+
+        <form method="post" action="index.php#testimonialsSection" id="reviewForm" style="display:grid; gap:14px;">
+          <input type="hidden" name="csrf_token" value="<?= escape($_SESSION['csrf_token']) ?>">
+          <input type="hidden" name="action" id="reviewActionInput" value="<?= $editReviewId !== '' ? 'edit_review' : 'add_review' ?>">
+          <input type="hidden" name="review_id" id="reviewIdInput" value="<?= escape($editReviewId) ?>">
+
+          <div>
+            <label for="reviewerName" style="display:block; margin-bottom:6px; font-size:0.84rem; font-weight:700; color:var(--color-primary);">Your Name *</label>
+            <input type="text" id="reviewerName" name="reviewer_name" value="<?= escape($reviewName) ?>" minlength="2" maxlength="60" required placeholder="e.g. Omar Adel" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid rgba(154, 140, 152, 0.35); border-radius:8px; background:#fff; font:inherit; font-size:0.9rem;">
+          </div>
+
+          <div>
+            <label for="reviewQuote" style="display:block; margin-bottom:6px; font-size:0.84rem; font-weight:700; color:var(--color-primary);">Your Review *</label>
+            <textarea id="reviewQuote" name="review_quote" rows="3" minlength="10" maxlength="500" required placeholder="Tell fellow students about your experience on Second Chance..." style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid rgba(154, 140, 152, 0.35); border-radius:8px; background:#fff; font:inherit; font-size:0.9rem; resize:vertical;"><?= escape($reviewQuote) ?></textarea>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="cancelReviewFormBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="reviewSubmitBtn">
+              <?= $editReviewId !== '' ? 'Save Changes' : 'Post Review' ?>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </section>
+
+  <script>
+  (function () {
+    const toggleBtn = document.getElementById('toggleReviewFormBtn');
+    const cancelBtn = document.getElementById('cancelReviewFormBtn');
+    const reviewCard = document.getElementById('addReviewCard');
+    const formHeading = document.getElementById('reviewFormHeading');
+    const actionInput = document.getElementById('reviewActionInput');
+    const idInput = document.getElementById('reviewIdInput');
+    const nameInput = document.getElementById('reviewerName');
+    const quoteInput = document.getElementById('reviewQuote');
+    const submitBtn = document.getElementById('reviewSubmitBtn');
+    const defaultName = <?= json_encode(isLoggedIn() ? ($_SESSION['full_name'] ?? $_SESSION['fname'] ?? '') : '') ?>;
+
+    if (!toggleBtn || !reviewCard) return;
+
+    function setAddMode() {
+      if (formHeading) formHeading.textContent = 'Share Your Campus Experience';
+      if (actionInput) actionInput.value = 'add_review';
+      if (idInput) idInput.value = '';
+      if (nameInput) nameInput.value = defaultName;
+      if (quoteInput) quoteInput.value = '';
+      if (submitBtn) submitBtn.textContent = 'Post Review';
+    }
+
+    toggleBtn.addEventListener('click', function () {
+      const isEditing = actionInput && actionInput.value === 'edit_review';
+      if (isEditing && !reviewCard.hidden) {
+        setAddMode();
+        if (quoteInput) quoteInput.focus();
+        return;
+      }
+
+      const willOpen = reviewCard.hidden;
+      if (willOpen) {
+        setAddMode();
+      }
+      reviewCard.hidden = !willOpen;
+      toggleBtn.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen && nameInput) {
+        nameInput.focus();
+      }
+    });
+
+    document.querySelectorAll('.edit-review-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (formHeading) formHeading.textContent = 'Edit Your Review';
+        if (actionInput) actionInput.value = 'edit_review';
+        if (idInput) idInput.value = btn.dataset.reviewId || '';
+        if (nameInput) nameInput.value = btn.dataset.reviewName || '';
+        if (quoteInput) quoteInput.value = btn.dataset.reviewQuote || '';
+        if (submitBtn) submitBtn.textContent = 'Save Changes';
+
+        reviewCard.hidden = false;
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        reviewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (quoteInput) quoteInput.focus();
+      });
+    });
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        reviewCard.hidden = true;
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        setAddMode();
+      });
+    }
+  })();
+  </script>
 
   <!-- =========================================================================
        Call To Action Banner (CTA)
