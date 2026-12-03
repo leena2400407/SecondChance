@@ -1,10 +1,13 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/listing-functions.php';
 
 $studentCount = 0;
 $rehomedCount = 0;
 $savedTotal = 0.0;
+$dbCategories = [];
+$dbProducts = [];
 
 try {
     $userRow = $conn->query("SELECT COUNT(*) AS total FROM users WHERE role = 'user'")->fetch_assoc();
@@ -17,9 +20,58 @@ try {
     )->fetch_assoc();
     $rehomedCount = (int) ($productRow['sold_count'] ?? 0);
     $savedTotal = (float) ($productRow['sold_total'] ?? 0);
+
+    $catResult = $conn->query('SELECT id, name FROM categories ORDER BY name ASC');
+    if ($catResult) {
+        $dbCategories = $catResult->fetch_all(MYSQLI_ASSOC);
+    }
+
+    $prodResult = $conn->query(
+        "SELECT p.id, p.category_id, p.title, p.description, p.price,
+                p.item_condition, p.image, p.instapay_account, p.accepts_cash,
+                COALESCE(c.name, 'Uncategorized') AS category_name,
+                u.fname, u.lname
+         FROM products p
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN users u ON u.id = p.seller_id
+         WHERE p.status = 'available' AND p.admin_hidden = 0
+         ORDER BY p.id DESC"
+    );
+    if ($prodResult) {
+        $dbProducts = $prodResult->fetch_all(MYSQLI_ASSOC);
+    }
 } catch (mysqli_sql_exception $e) {
     error_log($e->getMessage());
 }
+
+function categoryIconSvg(string $name): string
+{
+    $lower = mb_strtolower($name, 'UTF-8');
+
+    if (str_contains($lower, 'art') || str_contains($lower, 'arch')) {
+        return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>';
+    }
+
+    if (str_contains($lower, 'book') || str_contains($lower, 'note')) {
+        return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>';
+    }
+
+    if (str_contains($lower, 'elect') || str_contains($lower, 'calc')) {
+        return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="8" y1="10" x2="10" y2="10"></line><line x1="14" y1="10" x2="16" y2="10"></line><line x1="8" y1="14" x2="10" y2="14"></line><line x1="14" y1="14" x2="16" y2="14"></line><line x1="8" y1="18" x2="16" y2="18"></line></svg>';
+    }
+
+    if (str_contains($lower, 'lab')) {
+        return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31L4.14 19.53A2 2 0 0 0 5.86 22h12.28a2 2 0 0 0 1.72-2.47L14 9.31V2"></path><line x1="8" y1="2" x2="16" y2="2"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>';
+    }
+
+    return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>';
+}
+
+$conditionMeta = [
+    'like_new' => ['label' => 'Like New', 'class' => 'badge-condition-like-new'],
+    'good' => ['label' => 'Good', 'class' => 'badge-condition-good'],
+    'fair' => ['label' => 'Fair', 'class' => 'badge-condition-fair'],
+];
 
 $reviews = [
     [
@@ -483,73 +535,20 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
       </div>
 
       <div class="categories-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));">
-        <!-- Category 1: Art and Architecture Supplies -->
-        <div class="category-card" data-category="art">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-              <polyline points="2 17 12 22 22 17"></polyline>
-              <polyline points="2 12 12 17 22 12"></polyline>
-            </svg>
+        <?php foreach ($dbCategories as $cat): ?>
+          <div class="category-card" data-category="<?= (int) $cat['id'] ?>">
+            <div class="category-icon-wrapper">
+              <?= categoryIconSvg($cat['name']) ?>
+            </div>
+            <h3 class="category-title"><?= escape($cat['name']) ?></h3>
           </div>
-          <h3 class="category-title">Art and Architecture Supplies</h3>
-        </div>
-
-        <!-- Category 2: Books and Notes -->
-        <div class="category-card" data-category="books">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-            </svg>
-          </div>
-          <h3 class="category-title">Books and Notes</h3>
-        </div>
-
-        <!-- Category 3: Electronics and Calculators -->
-        <div class="category-card" data-category="electronics">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
-              <line x1="8" y1="6" x2="16" y2="6"></line>
-              <line x1="8" y1="10" x2="10" y2="10"></line>
-              <line x1="14" y1="10" x2="16" y2="10"></line>
-              <line x1="8" y1="14" x2="10" y2="14"></line>
-              <line x1="14" y1="14" x2="16" y2="14"></line>
-              <line x1="8" y1="18" x2="16" y2="18"></line>
-            </svg>
-          </div>
-          <h3 class="category-title">Electronics and Calculators</h3>
-        </div>
-
-        <!-- Category 4: Lab Equipment -->
-        <div class="category-card" data-category="lab">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 2v7.31L4.14 19.53A2 2 0 0 0 5.86 22h12.28a2 2 0 0 0 1.72-2.47L14 9.31V2"></path>
-              <line x1="8" y1="2" x2="16" y2="2"></line>
-              <line x1="9" y1="15" x2="15" y2="15"></line>
-            </svg>
-          </div>
-          <h3 class="category-title">Lab Equipment</h3>
-        </div>
-
-        <!-- Category 5: University Accessories -->
-        <div class="category-card" data-category="accessories">
-          <div class="category-icon-wrapper">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-            </svg>
-          </div>
-          <h3 class="category-title">University Accessories</h3>
-        </div>
+        <?php endforeach; ?>
       </div>
     </div>
   </section>
 
   <!-- =========================================================================
-       Product Showcase Section (Interactive Live Grid by Category)
+       Product Showcase Section (Live Listings by Category)
        ========================================================================= -->
   <section class="showcase-section" id="showcaseSection">
     <div class="container">
@@ -565,25 +564,163 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
       <div class="showcase-toolbar">
         <div class="filter-pills">
           <button class="filter-pill active" data-category="all">All Categories</button>
-          <button class="filter-pill" data-category="art">Art and Architecture Supplies</button>
-          <button class="filter-pill" data-category="books">Books and Notes</button>
-          <button class="filter-pill" data-category="electronics">Electronics and Calculators</button>
-          <button class="filter-pill" data-category="lab">Lab Equipment</button>
-          <button class="filter-pill" data-category="accessories">University Accessories</button>
+          <?php foreach ($dbCategories as $cat): ?>
+            <button class="filter-pill" data-category="<?= (int) $cat['id'] ?>"><?= escape($cat['name']) ?></button>
+          <?php endforeach; ?>
         </div>
 
         <div class="sort-select-wrapper">
-          <select id="sortSelect" onchange="showToast('Sorted listings')">
-            <option value="featured">Sort by: Featured First</option>
+          <select id="sortSelect">
+            <option value="featured">Sort by: Newest First</option>
             <option value="low-high">Price: Low to High</option>
             <option value="high-low">Price: High to Low</option>
-            <option value="savings">Biggest Savings</option>
           </select>
         </div>
       </div>
 
-      <!-- Products Grid -->
-      <div class="products-grid"></div>
+      <!-- Live Database Products Grid -->
+      <div class="products-grid" id="liveProductsGrid">
+        <?php foreach ($dbProducts as $item): ?>
+          <?php
+          $itemId = (int) $item['id'];
+          $catId = (int) $item['category_id'];
+          $cond = $conditionMeta[$item['item_condition']] ?? ['label' => 'Pre-Loved', 'class' => 'badge-condition-good'];
+          $imagePath = listingImage($item['image'] ?? '');
+          $sellerName = trim(($item['fname'] ?? '') . ' ' . ($item['lname'] ?? ''));
+          $sellerInitial = $sellerName !== '' ? mb_strtoupper(mb_substr($sellerName, 0, 1, 'UTF-8'), 'UTF-8') : 'S';
+          $paymentParts = [];
+          if (!empty($item['accepts_cash'])) {
+              $paymentParts[] = 'Cash';
+          }
+          if (!empty($item['instapay_account'])) {
+              $paymentParts[] = 'InstaPay';
+          }
+          $paymentLabel = $paymentParts ? implode(' • ', $paymentParts) : 'Campus Meetup';
+          ?>
+          <a
+            href="product-details.php?id=<?= $itemId ?>"
+            class="product-card"
+            data-id="<?= $itemId ?>"
+            data-category-id="<?= $catId ?>"
+            data-price="<?= (float) $item['price'] ?>"
+            style="text-decoration:none; color:inherit;"
+          >
+            <div class="product-image-container">
+              <?php if ($imagePath): ?>
+                <img src="<?= escape($imagePath) ?>" alt="<?= escape($item['title']) ?>" loading="lazy">
+              <?php else: ?>
+                <span style="color:var(--color-lavender); font-size:0.85rem; font-weight:600;">No photo</span>
+              <?php endif; ?>
+
+              <div class="product-badges">
+                <span class="badge <?= escape($cond['class']) ?>"><?= escape($cond['label']) ?></span>
+              </div>
+            </div>
+
+            <div class="product-content">
+              <div class="product-meta-row">
+                <span class="product-category-tag"><?= escape($item['category_name']) ?></span>
+              </div>
+
+              <h3 class="product-title" title="<?= escape($item['title']) ?>"><?= escape($item['title']) ?></h3>
+
+              <div class="product-pricing-row">
+                <span class="current-price"><?= number_format((float) $item['price'], 2) ?> EGP</span>
+              </div>
+            </div>
+
+            <div class="product-card-footer">
+              <div class="seller-info">
+                <div class="seller-avatar"><?= escape($sellerInitial) ?></div>
+                <div>
+                  <div class="seller-name"><?= escape($sellerName !== '' ? $sellerName : 'Student Seller') ?></div>
+                </div>
+              </div>
+              <span style="font-size:0.75rem; color:var(--color-secondary); font-weight:600;"><?= escape($paymentLabel) ?></span>
+            </div>
+          </a>
+        <?php endforeach; ?>
+
+        <p id="liveProductsEmpty" <?= $dbProducts ? 'hidden' : '' ?> style="grid-column: 1 / -1; text-align: center; padding: 28px 16px; color: var(--color-secondary); font-size: 0.95rem;">
+          No listings available in this category yet.
+        </p>
+      </div>
+
+      <script>
+      (function () {
+        const grid = document.getElementById('liveProductsGrid');
+        const emptyBox = document.getElementById('liveProductsEmpty');
+        const sortSelect = document.getElementById('sortSelect');
+        if (!grid) return;
+
+        const cards = Array.from(grid.querySelectorAll('.product-card'));
+        const catCards = document.querySelectorAll('.category-card');
+        const pills = document.querySelectorAll('.filter-pill');
+        let activeCategory = 'all';
+
+        function applyCategoryAndSort() {
+          const mode = sortSelect ? sortSelect.value : 'featured';
+          const sorted = cards.slice().sort(function (a, b) {
+            if (mode === 'low-high') {
+              return Number(a.dataset.price) - Number(b.dataset.price);
+            }
+            if (mode === 'high-low') {
+              return Number(b.dataset.price) - Number(a.dataset.price);
+            }
+            return Number(b.dataset.id) - Number(a.dataset.id);
+          });
+
+          let visibleCount = 0;
+          sorted.forEach(function (card) {
+            const matches = activeCategory === 'all' || card.dataset.categoryId === activeCategory;
+            card.hidden = !matches;
+            card.style.display = matches ? '' : 'none';
+            if (matches) visibleCount++;
+            grid.appendChild(card);
+          });
+
+          if (emptyBox) {
+            grid.appendChild(emptyBox);
+            emptyBox.hidden = visibleCount > 0;
+            emptyBox.style.display = visibleCount > 0 ? 'none' : '';
+          }
+        }
+
+        function selectCategory(cat) {
+          activeCategory = String(cat || 'all');
+          catCards.forEach(function (c) {
+            c.classList.toggle('active', c.getAttribute('data-category') === activeCategory);
+          });
+          pills.forEach(function (p) {
+            p.classList.toggle('active', p.getAttribute('data-category') === activeCategory);
+          });
+          applyCategoryAndSort();
+        }
+
+        catCards.forEach(function (card) {
+          card.addEventListener('click', function () {
+            selectCategory(card.getAttribute('data-category'));
+          });
+        });
+
+        pills.forEach(function (pill) {
+          pill.addEventListener('click', function () {
+            selectCategory(pill.getAttribute('data-category'));
+          });
+        });
+
+        if (sortSelect) {
+          sortSelect.addEventListener('change', function () {
+            applyCategoryAndSort();
+            if (typeof window.showToast === 'function') {
+              window.showToast('Sorted listings');
+            }
+          });
+        }
+
+        applyCategoryAndSort();
+      })();
+      </script>
 
       <div style="text-align:center; margin-top:48px;">
         <a href="index.php#showcaseSection" class="btn btn-secondary btn-lg">
