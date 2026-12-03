@@ -1,10 +1,95 @@
 
+
 <?php
+// Start the existing authentication/session system
 require_once __DIR__ . '/includes/auth.php';
+
+// Check if the user is logged in
+requireLogin();
+
+// Connect to the existing MySQL database
+require_once __DIR__ . '/includes/db.php';
+
+// Get the product ID from the URL
 $productId = isset($_GET['id'])
     ? (int) $_GET['id']
     : 0;
+
+
+// Initially, no product is selected
+$productData = null;
+
+// Check that the ID is valid
+if ($productId > 0) {
+
+    // Retrieve product information,
+    // category name, and seller name
+    $sql = "SELECT
+                p.id,
+                p.title,
+                p.description,
+                p.price,
+                p.item_condition,
+                p.image,
+                p.instapay_account,
+                p.accepts_cash,
+                p.status,
+                c.name AS category_name,
+                u.fname,
+                u.lname
+            FROM products p
+            INNER JOIN categories c
+                ON p.category_id = c.id
+            INNER JOIN users u
+                ON p.seller_id = u.id
+            WHERE p.id = ?
+            AND p.admin_hidden = 0
+            LIMIT 1";
+
+    // Prepare the SQL query
+    $stmt = $conn->prepare($sql);
+
+    // Attach the product ID to the query
+    $stmt->bind_param("i", $productId);
+
+    // Execute the query
+    $stmt->execute();
+
+    // Get the result
+    $result = $stmt->get_result();
+
+    // Check if the product exists
+    if ($result->num_rows === 1) {
+
+        // Store the product information
+        $row = $result->fetch_assoc();
+
+        // Prepare data for the frontend
+        $productData = [
+            'id' => (int) $row['id'],
+            'title' => $row['title'],
+            'description' => $row['description'],
+            'price' => (float) $row['price'],
+            'condition' => ucfirst(
+                str_replace('_', ' ', $row['item_condition'])
+            ),
+            'image' => $row['image'],
+            'majorName' => $row['category_name'],
+            'sellerName' => $row['fname'] . ' ' . $row['lname'],
+            'sellerAvatar' => strtoupper(
+                substr($row['fname'], 0, 1)
+            ),
+            'instapay' => !empty($row['instapay_account']),
+            'deposit' => false,
+            'exchange' => false
+        ];
+    }
+
+    // Close the prepared statement
+    $stmt->close();
+}
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -367,19 +452,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 : fallback;
     }
 
-    // Product data is currently stored in script.js and passed through localStorage.
-    let product;
 
-    try {
-        product = JSON.parse(localStorage.getItem('selectedProduct') || 'null');
-    } catch (error) {
-        product = null;
-    }
+// Get the product information directly from PHP/MySQL
+const product = <?= json_encode(
+    $productData,
+    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+) ?>;
 
-    if (!product || Number(product.id) !== productId || productId <= 0) {
-        showNotFound();
-        return;
-    }
+// Check whether the product exists
+if (!product || Number(product.id) !== productId) {
+    showNotFound();
+    return;
+}
+
 
     // Basic product information
     setText('detailTitle', product.title);
@@ -407,10 +492,25 @@ document.addEventListener('DOMContentLoaded', function () {
         image.style.display = 'none';
     });
 
-    // Condition badge
-    const conditionBadge = document.getElementById('conditionBadge');
-    conditionBadge.textContent = product.condition || 'Pre-loved';
-    conditionBadge.classList.add(product.conditionClass || '');
+
+// Condition badge
+const conditionBadge = document.getElementById('conditionBadge');
+
+conditionBadge.textContent = product.condition || 'Pre-loved';
+
+// Match the condition with its existing CSS class
+const conditionClasses = {
+    'Like New': 'badge-condition-like-new',
+    'Good': 'badge-condition-good',
+    'Fair': 'badge-condition-fair'
+};
+
+const conditionClass =
+    product.conditionClass || conditionClasses[product.condition];
+
+if (conditionClass) {
+    conditionBadge.classList.add(conditionClass);
+}
 
     // Exchange
     const exchangeAvailable =
