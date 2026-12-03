@@ -4,7 +4,8 @@ mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $servername = "localhost";
 $USERNAME = "root";
 $PASSWORD = "";
-$DB = "second-chance";
+$DB = "sch";
+
 
 try {
     $conn = mysqli_connect(

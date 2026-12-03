@@ -299,7 +299,7 @@ $productId = isset($_GET['id'])
 
                     <!-- Actions -->
                     <div class="details-actions">
-                        <a href="messages.php">
+                        <a href="chat.php">
                         <button type="button" id="contactSellerBtn" class="details-btn details-btn-primary">
                             <span>✉</span> Contact Seller
                         </button>
