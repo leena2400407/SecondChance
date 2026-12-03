@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/db.php';
-require_once __DIR__ . '/includes/listing-functions.php';
+require_once __DIR__ . '/includes/wishlist.php';
+
+$savedProducts = isLoggedIn() ? wishlistIds((int) $_SESSION['user_id']) : [];
 
 $studentCount = 0;
 $rehomedCount = 0;
@@ -467,6 +469,8 @@ $slideProducts = array_slice($dbProducts, 0, 6);
         </p>
       </div>
 
+      <?php wishlistNotice(); ?>
+
       <!-- Filter Pills Toolbar by Category -->
       <div class="showcase-toolbar">
         <div class="filter-pills">
@@ -504,14 +508,14 @@ $slideProducts = array_slice($dbProducts, 0, 6);
           }
           $paymentLabel = $paymentParts ? implode(' • ', $paymentParts) : 'Campus Meetup';
           ?>
-          <a
-            href="product-details.php?id=<?= $itemId ?>"
+          <article
             class="product-card"
             data-id="<?= $itemId ?>"
             data-category-id="<?= $catId ?>"
             data-price="<?= (float) $item['price'] ?>"
-            style="text-decoration:none; color:inherit;"
           >
+            <a href="product-details.php?id=<?= $itemId ?>"
+               style="text-decoration:none; color:inherit;">
             <div class="product-image-container">
               <?php if ($imagePath): ?>
                 <img src="<?= escape($imagePath) ?>" alt="<?= escape($item['title']) ?>" loading="lazy">
@@ -545,7 +549,13 @@ $slideProducts = array_slice($dbProducts, 0, 6);
               </div>
               <span style="font-size:0.75rem; color:var(--color-secondary); font-weight:600;"><?= escape($paymentLabel) ?></span>
             </div>
-          </a>
+            </a>
+            <?php if (isLoggedIn()): ?>
+              <?php wishlistButton($itemId, 'catalog', isset($savedProducts[$itemId]), 'product-wishlist-btn'); ?>
+            <?php else: ?>
+              <a class="product-wishlist-btn" href="login.php" aria-label="Sign in to save this listing">♡</a>
+            <?php endif; ?>
+          </article>
         <?php endforeach; ?>
 
       </div>
