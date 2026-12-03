@@ -152,14 +152,6 @@ if ($productId > 0) {
                         Good finds, fair prices, and a second life for every item.
                     </p>
                 </div>
-
-                <div class="campus-trust">
-                    <span class="trust-icon">✦</span>
-                    <div>
-                        <strong>Campus Marketplace</strong>
-                        <small>Buy smarter. Waste less.</small>
-                    </div>
-                </div>
             </div>
 
             <div class="details-layout">
@@ -215,18 +207,13 @@ if ($productId > 0) {
                 <!-- Right: Product information -->
                 <div class="details-information">
 
-                    <div class="details-category-row">
-                        <span id="detailCategory" class="details-category">Product Category</span>
-                        <span id="detailFaculty" class="details-faculty">Faculty</span>
-                    </div>
+                  <div class="details-category-row">
+    <span id="detailCategory" class="details-category">Product Category</span>
+</div>
 
                     <h2 id="detailTitle" class="details-product-title">Product Name</h2>
 
-                    <div class="details-rating-row">
-                        <span class="rating-stars">★★★★★</span>
-                        <strong id="detailRating">5.0</strong>
-                        <span class="rating-label">Seller rating</span>
-                    </div>
+                  
 
                     <!-- Price -->
                     <div class="details-price-card">
@@ -244,23 +231,9 @@ if ($productId > 0) {
                             </span>
                         </div>
 
-                        <div class="price-bottom-row">
-                            <span class="original-price-label">Original price</span>
-                            <del id="detailOriginalPrice">0 EGP</del>
-                        </div>
+                       
 
-                        <div class="price-divider"></div>
-
-                        <div class="fair-price-row" id="fairPriceRow">
-                            <span class="fair-price-icon">✧</span>
-                            <div>
-                                <strong>AI Fair Price Insight</strong>
-                                <p id="detailFairPrice">
-                                    Check whether this item offers good value.
-                                </p>
-                            </div>
-                            <span class="fair-price-tag">SMART FIND</span>
-                        </div>
+                   
                     </div>
 
                     <!-- Description -->
@@ -279,73 +252,52 @@ if ($productId > 0) {
                             <h3>Product information</h3>
                         </div>
 
-                        <div class="specifications-grid">
-                            <div class="specification-item">
-                                <span class="spec-icon">✧</span>
-                                <div>
-                                    <small>Condition</small>
-                                    <strong id="specCondition">-</strong>
-                                </div>
-                            </div>
+                       
+<div class="specifications-grid">
 
-                            <div class="specification-item">
-                                <span class="spec-icon">⌂</span>
-                                <div>
-                                    <small>Faculty</small>
-                                    <strong id="specFaculty">-</strong>
-                                </div>
-                            </div>
+    <!-- Condition -->
+    <div class="specification-item">
+        <span class="spec-icon">✧</span>
+        <div>
+            <small>Condition</small>
+            <strong id="specCondition">-</strong>
+        </div>
+    </div>
 
-                            <div class="specification-item">
-                                <span class="spec-icon">▤</span>
-                                <div>
-                                    <small>Major</small>
-                                    <strong id="specMajor">-</strong>
-                                </div>
-                            </div>
+    <!-- Major -->
+    <div class="specification-item">
+        <span class="spec-icon">▤</span>
+        <div>
+            <small>Major</small>
+            <strong id="specMajor">-</strong>
+        </div>
+    </div>
 
-                            <div class="specification-item">
-                                <span class="spec-icon">⌖</span>
-                                <div>
-                                    <small>Location</small>
-                                    <strong id="specLocation">-</strong>
-                                </div>
-                            </div>
-                        </div>
+</div>
+
                     </div>
 
                     <!-- Payment options -->
                     <div class="details-section">
                         <div class="details-section-heading">
                             <span class="section-heading-icon">◈</span>
-                            <h3>Payment & exchange</h3>
+                            <h3>Payment options </h3>
                         </div>
 
-                        <div class="payment-options">
-                            <div class="payment-option" id="instapayOption">
-                                <span class="payment-option-icon">↗</span>
-                                <div>
-                                    <strong>InstaPay</strong>
-                                    <small id="instapayStatus">Check with seller</small>
-                                </div>
-                            </div>
+                       
+<div class="payment-options">
 
-                            <div class="payment-option" id="depositOption">
-                                <span class="payment-option-icon">◉</span>
-                                <div>
-                                    <strong>Deposit</strong>
-                                    <small id="depositStatus">Check with seller</small>
-                                </div>
-                            </div>
+    <!-- InstaPay -->
+    <div class="payment-option" id="instapayOption">
+        <span class="payment-option-icon">↗</span>
+        <div>
+            <strong>InstaPay</strong>
+            <small id="instapayStatus">Check with seller</small>
+        </div>
+    </div>
 
-                            <div class="payment-option" id="exchangeOption">
-                                <span class="payment-option-icon">⇄</span>
-                                <div>
-                                    <strong>Exchange</strong>
-                                    <small id="exchangeStatus">Check with seller</small>
-                                </div>
-                            </div>
-                        </div>
+</div>
+
 
                         <p class="payment-disclaimer">
                             Confirm the payment method and all transaction details directly
@@ -365,15 +317,9 @@ if ($productId > 0) {
 
                             <div class="seller-details-info">
                                 <h3 id="detailSellerName">Student Seller</h3>
-                                <p>
-                                    <span class="seller-star">★</span>
-                                    <span id="sellerRatingText">5.0</span>
-                                    <span class="seller-rating-caption">Seller rating</span>
-                                </p>
-                                <small id="sellerLocationText">Campus community</small>
+                           
                             </div>
 
-                            <span class="seller-verified">✦ Campus seller</span>
                         </div>
 
                         <div class="seller-safety-note">
@@ -469,18 +415,11 @@ if (!product || Number(product.id) !== productId) {
     // Basic product information
     setText('detailTitle', product.title);
     setText('detailCategory', product.majorName || product.major);
-    setText('detailFaculty', product.faculty);
     setText('detailPrice', formatPrice(product.price));
-    setText('detailOriginalPrice', formatPrice(product.originalPrice) + ' EGP');
     setText('detailDescription', product.description);
-    setText('detailRating', formatPrice(product.sellerRating || 0));
     setText('detailSellerName', product.sellerName);
-    setText('sellerRatingText', formatPrice(product.sellerRating || 0));
-    setText('sellerLocationText', product.location, 'Campus community');
     setText('specCondition', product.condition);
-    setText('specFaculty', product.faculty);
     setText('specMajor', product.majorName || product.major);
-    setText('specLocation', product.location);
 
     // Product image
     const image = document.getElementById('detailImage');
@@ -512,18 +451,6 @@ if (conditionClass) {
     conditionBadge.classList.add(conditionClass);
 }
 
-    // Exchange
-    const exchangeAvailable =
-        product.exchange === true ||
-        product.exchange === 'true' ||
-        product.exchange === 'yes';
-
-    document.getElementById('exchangeBadge').hidden = !exchangeAvailable;
-    setText(
-        'exchangeStatus',
-        exchangeAvailable ? 'Available' : 'Not available'
-    );
-
     // Discount
     const discountBadge = document.getElementById('detailDiscount');
     let discount = Number(product.discount);
@@ -542,28 +469,26 @@ if (conditionClass) {
     }
 
     // AI fair-price information
-    const fairPriceRow = document.getElementById('fairPriceRow');
 
-    if (product.aiSuggested) {
-        setText('detailFairPrice', 'Suggested price: ' + formatPrice(product.aiSuggested) + ' EGP');
-    } else {
-        setText('detailFairPrice', 'Compare the asking price with similar items before buying.');
-    }
 
-    // Payment options
-    function showAvailability(elementId, value) {
-        const element = document.getElementById(elementId);
-        const available =
-            value === true ||
-            value === 'true' ||
-            value === 'yes';
+// Payment options
+function showAvailability(elementId, value) {
+    const element = document.getElementById(elementId);
 
-        element.textContent = available ? 'Available' : 'Confirm with seller';
-        element.closest('.payment-option').classList.toggle('is-available', available);
-    }
+    const available =
+        value === true ||
+        value === 'true' ||
+        value === 'yes';
 
-    showAvailability('instapayStatus', product.instapay);
-    showAvailability('depositStatus', product.deposit);
+    element.textContent = available
+        ? 'Available'
+        : 'Confirm with seller';
+
+    element.closest('.payment-option')
+        .classList.toggle('is-available', available);
+}
+
+showAvailability('instapayStatus', product.instapay);
 
     // Seller avatar
     const avatar = document.getElementById('detailSellerAvatar');

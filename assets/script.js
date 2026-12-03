@@ -186,242 +186,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   ];
 
-//Walid Profile start
-
-// Make products available to other pages
+// Make slideshow products available to Quick View and profile wishlist fallback
 window.SC_PRODUCTS = products;
-
-function getWishlistIds() {
-    return JSON.parse(
-        localStorage.getItem("secondChanceWishlist") || "[]"
-    ).map(Number);
-}
-
-function saveWishlistIds(ids) {
-    localStorage.setItem(
-        "secondChanceWishlist",
-        JSON.stringify(ids)
-    );
-}
-////walid profile end
-
-  // --------------------------------------------------------------------------
-  // Render Products in Grid
-  // --------------------------------------------------------------------------
-  const productsGrid = document.getElementById('productsGrid');
-  let currentFilter = 'all';
-  let currentSearchQuery = '';
-
-  function renderProducts() {
-    if (!productsGrid) return;
-
-    const filtered = products.filter(item => {
-      const matchesCategory = (currentFilter === 'all') || (item.major === currentFilter);
-      const matchesQuery = currentSearchQuery === '' ||
-        item.title.toLowerCase().includes(currentSearchQuery) ||
-        item.majorName.toLowerCase().includes(currentSearchQuery) ||
-        item.faculty.toLowerCase().includes(currentSearchQuery);
-      return matchesCategory && matchesQuery;
-    });
-
-    if (filtered.length === 0) {
-      productsGrid.innerHTML = `
-        <div style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; background: #fff; border-radius: 16px; border: 1px dashed rgba(154, 140, 152, 0.4);">
-          <div style="font-size: 2.5rem; margin-bottom: 12px; color: var(--color-lavender);">📦</div>
-          <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--color-primary); margin-bottom: 6px;">No campus listings found</h3>
-          <p style="font-size: 0.9rem; color: var(--color-secondary); max-width: 400px; margin: 0 auto 18px;">
-            We couldn't find items matching your search or category filter. Try clearing filters or list one yourself!
-          </p>
-          <button class="btn btn-primary btn-sm" onclick="resetFilters()">Reset All Filters</button>
-        </div>
-      `;
-      return;
-    }
-
-    productsGrid.innerHTML = filtered.map(item => `
-      <div class="product-card" data-id="${item.id}">
-        <div class="product-image-container">
-          <img src="${item.image}" alt="${item.title}" loading="lazy">
-          
-          <div class="product-badges">
-            <span class="badge ${item.conditionClass}">${item.condition}</span>
-          </div>
-
-<button
-    class="product-wishlist-btn"
-    title="Save to Wishlist"
-    data-saved="${getWishlistIds().includes(Number(item.id))}"
-    onclick="toggleWishlist(${item.id}, event)"
-    style="${getWishlistIds().includes(Number(item.id)) ? 'color: red;' : ''}"
->
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-            </svg>
-          </button>
-
-          <button class="product-quick-view-btn" onclick="openQuickView(${item.id})">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            Quick View
-          </button>
-        </div>
-
-        <div class="product-content">
-          <div class="product-meta-row">
-            <span class="product-category-tag">${item.majorName}</span>
-            <span class="product-faculty-tag">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-              ${item.location.split(',')[0]}
-            </span>
-          </div>
-
-          <h3 class="product-title" title="${item.title}">${item.title}</h3>
-
-          <div class="product-ai-price-tag">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-            AI Fair Price: ${item.aiSuggested}
-          </div>
-
-          <div class="product-pricing-row">
-            <span class="current-price">${item.price} EGP</span>
-            <span class="original-price">${item.originalPrice} EGP</span>
-            <span class="discount-badge">${item.discount}</span>
-          </div>
-        </div>
-
-        <div class="product-card-footer">
-          <div class="seller-info">
-            <div class="seller-avatar">${item.sellerAvatar}</div>
-            <div>
-              <div class="seller-name">${item.sellerName}</div>
-              <div class="seller-rating">★ 4.9</div>
-            </div>
-          </div>
-          <span style="font-size:0.75rem; color:var(--color-secondary); font-weight:600;">📍 Campus Meetup</span>
-        </div>
-      </div>
-    `).join('');
-
-    
-    //mohab part product details 
-
-productsGrid.querySelectorAll('.product-card').forEach(card => {
-    card.style.cursor = 'pointer';
-
-    card.addEventListener('click', function (event) {
-
-        // Keep the wishlist and Quick View buttons working normally
-        if (event.target.closest('button')) {
-            return;
-        }
-
-        const productId = Number(this.dataset.id);
-
-        // Find the selected product in the existing products array
-        const selectedProduct = products.find(
-            product => Number(product.id) === productId
-        );
-
-        if (selectedProduct) {
-            // Save all product details for the next page
-            localStorage.setItem(
-                'selectedProduct',
-                JSON.stringify(selectedProduct)
-            );
-
-            // Open the details page directly
-            window.location.href =
-                'product-details.php?id=' + productId;
-        }
-    });
-});
-
-//end mohab part
-  }
-
-  // Initial render
-  renderProducts();
-
-  // Expose resetFilters globally
-  window.resetFilters = function () {
-    currentFilter = 'all';
-    currentSearchQuery = '';
-    const searchInput = document.getElementById('heroSearchInput');
-    if (searchInput) searchInput.value = '';
-    
-    document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
-    document.querySelectorAll('.category-card').forEach(c => c.classList.remove('active'));
-    const defaultPill = document.querySelector('.filter-pill[data-category="all"]');
-    if (defaultPill) defaultPill.classList.add('active');
-
-    renderProducts();
-  };
-
-  // --------------------------------------------------------------------------
-  // Category Cards & Filter Pills Click Handler
-  // --------------------------------------------------------------------------
-  const categoryCards = document.querySelectorAll('.category-card');
-  const filterPills = document.querySelectorAll('.filter-pill');
-
-  categoryCards.forEach(card => {
-    card.addEventListener('click', function () {
-      const cat = this.getAttribute('data-category');
-      currentFilter = cat;
-      categoryCards.forEach(c => c.classList.remove('active'));
-      this.classList.add('active');
-
-      filterPills.forEach(p => {
-        p.classList.toggle('active', p.getAttribute('data-category') === cat);
-      });
-
-      renderProducts();
-      scrollToSection('showcaseSection');
-    });
-  });
-
-  filterPills.forEach(pill => {
-    pill.addEventListener('click', function () {
-      const cat = this.getAttribute('data-category');
-      currentFilter = cat;
-      filterPills.forEach(p => p.classList.remove('active'));
-      this.classList.add('active');
-
-      categoryCards.forEach(c => {
-        c.classList.toggle('active', c.getAttribute('data-category') === cat);
-      });
-
-      renderProducts();
-    });
-  });
-
-  // --------------------------------------------------------------------------
-  // Live Search Functionality
-  // --------------------------------------------------------------------------
-  const heroSearchInput = document.getElementById('heroSearchInput');
-  const heroSearchBtn = document.getElementById('heroSearchBtn');
-
-  if (heroSearchInput) {
-    heroSearchInput.addEventListener('input', function (e) {
-      currentSearchQuery = e.target.value.toLowerCase().trim();
-      renderProducts();
-    });
-  }
-
-  if (heroSearchBtn) {
-    heroSearchBtn.addEventListener('click', function () {
-      if (heroSearchInput) {
-        currentSearchQuery = heroSearchInput.value.toLowerCase().trim();
-        renderProducts();
-        scrollToSection('showcaseSection');
-      }
-    });
-  }
-
-  function scrollToSection(id) {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
 
   // --------------------------------------------------------------------------
   // AI Fair Price Suggestion Demo Widget
@@ -716,49 +482,6 @@ productsGrid.querySelectorAll('.product-card').forEach(card => {
     showToast(`🎉 Offer of ${amount ? amount + ' EGP' : 'interest'} sent to student seller!`);
   };
 
- //Walid part 
-  // Wishlist Toggle
-
-window.toggleWishlist = function (id, event) {
-    if (event) {
-        event.stopPropagation();
-    }
-
-    const productId = Number(id);
-    const btn = event ? event.currentTarget : null;
-
-    let wishlist = getWishlistIds();
-
-    if (wishlist.includes(productId)) {
-        // Remove the product
-        wishlist = wishlist.filter(function (item) {
-            return item !== productId;
-        });
-
-        if (btn) {
-            btn.setAttribute("data-saved", "false");
-            btn.style.color = "";
-        }
-
-        showToast("Removed from saved items");
-
-    } else {
-        // Add the product
-        wishlist.push(productId);
-
-        if (btn) {
-            btn.setAttribute("data-saved", "true");
-            btn.style.color = "red";
-        }
-
-        showToast("❤️ Saved to your campus wishlist!");
-    }
-
-    // Save the updated wishlist
-    saveWishlistIds(wishlist);
-};
-//end of walid part
-
   // --------------------------------------------------------------------------
   // Toast Notification System
   // --------------------------------------------------------------------------
@@ -810,9 +533,9 @@ window.toggleWishlist = function (id, event) {
   const botResponses = {
     pickup: "📍 Safe campus meetups happen right inside your university! Popular safe spots are the Central Library entrance, the Main Cafeteria, or Student Union halls. You can inspect the item in person before completing the sale.",
     price: "✨ Our AI Fair Price Suggestion analyzes completed sales for the exact same book edition or hardware model across Egyptian universities (AUC, GUC, Cairo Univ, Ain Shams). It suggests a balanced range so you never get underpaid or overcharged!",
-    majors: "🎓 We organize listings by academic majors: Engineering, Medicine & Health, Computer Science & AI, Architecture & Arts, Pharmacy & Science, and Business & Management.",
-    how: "🔍 You can search or filter items by major, click 'Quick View' to inspect photos and AI price suggestions, and click 'Send Offer' to connect with the student seller for a campus meetup!",
-    default: "👋 I'm your Second Chance campus assistant! You can ask me about safe campus pickup spots, academic majors, or how the AI price suggestion works."
+    categories: "📦 We organize listings into 5 product categories: Art and Architecture Supplies, Books and Notes, Electronics and Calculators, Lab Equipment, and University Accessories.",
+    how: "🔍 You can browse or filter items by category, click any listing to view full details, and message the student seller to arrange a safe campus meetup!",
+    default: "👋 I'm your Second Chance campus assistant! You can ask me about safe campus pickup spots, product categories, or how the AI price suggestion works."
   };
 
   window.handleChatbotChip = function (topic) {
@@ -825,9 +548,9 @@ window.toggleWishlist = function (id, event) {
     } else if (topic === 'price') {
       questionText = "How does the AI fair price work?";
       replyText = botResponses.price;
-    } else if (topic === 'majors') {
-      questionText = "Which academic majors are covered?";
-      replyText = botResponses.majors;
+    } else if (topic === 'majors' || topic === 'categories') {
+      questionText = "Which product categories are available?";
+      replyText = botResponses.categories;
     } else if (topic === 'how') {
       questionText = "How do I buy an item on campus?";
       replyText = botResponses.how;
@@ -850,8 +573,8 @@ window.toggleWishlist = function (id, event) {
         reply = botResponses.pickup;
       } else if (lower.includes('price') || lower.includes('ai') || lower.includes('suggest') || lower.includes('cost')) {
         reply = botResponses.price;
-      } else if (lower.includes('major') || lower.includes('faculty') || lower.includes('eng') || lower.includes('med')) {
-        reply = botResponses.majors;
+      } else if (lower.includes('categor') || lower.includes('book') || lower.includes('lab') || lower.includes('elect')) {
+        reply = botResponses.categories;
       } else if (lower.includes('buy') || lower.includes('order') || lower.includes('how') || lower.includes('offer')) {
         reply = botResponses.how;
       }
@@ -886,47 +609,6 @@ window.toggleWishlist = function (id, event) {
       typingBubble.textContent = replyText;
       chatbotBody.scrollTop = chatbotBody.scrollHeight;
     }, 450);
-  }
-
-  // --------------------------------------------------------------------------
-  // User Profile Dropdown Toggle
-  // --------------------------------------------------------------------------
-  const userProfileBtn = document.getElementById('userProfileBtn');
-  const userDropdown = document.getElementById('userDropdown');
-
-  if (userProfileBtn && userDropdown) {
-    userProfileBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      userDropdown.classList.toggle('show');
-    });
-
-    document.addEventListener('click', function () {
-      userDropdown.classList.remove('show');
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // Mobile Nav Toggle
-  // --------------------------------------------------------------------------
-  const mobileToggle = document.getElementById('mobileMenuToggle');
-  const navLinks = document.querySelector('.nav-links');
-
-  if (mobileToggle && navLinks) {
-    mobileToggle.addEventListener('click', function () {
-      const isVisible = navLinks.style.display === 'flex';
-      navLinks.style.display = isVisible ? 'none' : 'flex';
-      if (!isVisible) {
-        navLinks.style.flexDirection = 'column';
-        navLinks.style.position = 'absolute';
-        navLinks.style.top = '100%';
-        navLinks.style.left = '0';
-        navLinks.style.right = '0';
-        navLinks.style.backgroundColor = '#f2e9e4';
-        navLinks.style.padding = '20px';
-        navLinks.style.borderBottom = '1px solid rgba(74,78,105,0.15)';
-        navLinks.style.boxShadow = '0 10px 20px rgba(0,0,0,0.08)';
-      }
-    });
   }
 
   // --------------------------------------------------------------------------
