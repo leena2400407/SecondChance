@@ -1,17 +1,18 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 requireLogin();
+require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/listing-functions.php';
 
 $previewErrors = [];
-$previewSuccess = false;
+$listingPublished = !empty($_SESSION['listing_published']);
+unset($_SESSION['listing_published']);
 
-$categories = [
-    'books' => 'Books and Notes',
-    'electronics' => 'Electronics and Calculators',
-    'lab' => 'Lab Equipment',
-    'art' => 'Art and Architecture Supplies',
-    'accessories' => 'University Accessories'
-];
+$categories = [];
+$categoryRows = $conn->query('SELECT id, name FROM categories ORDER BY name');
+while ($row = $categoryRows->fetch_assoc()) {
+    $categories[(int) $row['id']] = $row['name'];
+}
 
 $conditions = [
     'like_new' => 'Like New',
@@ -99,50 +100,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'Enter an Instapay number or accept cash on delivery.';
     }
 
-    // Validate the uploaded image without saving it.
-    $file = $_FILES['image'] ?? null;
+    if (!$previewErrors) {
+        $imagePath = null;
 
-    if (
-        !is_array($file)
-        || !isset($file['error'])
-        || !is_int($file['error'])
-        || $file['error'] !== UPLOAD_ERR_OK
-    ) {
-        $previewErrors[] =
-            'Choose a valid image no larger than 5 MB.';
-    } elseif (
-        !is_string($file['tmp_name'] ?? null)
-        || !is_uploaded_file($file['tmp_name'])
-    ) {
-        $previewErrors[] = 'Invalid image upload.';
-    } else {
-        $size = filesize($file['tmp_name']);
+        try {
+            $imagePath = listingUpload($_FILES['image'] ?? null);
+            if ($imagePath === null) {
+                throw new RuntimeException('Please choose a product image.');
+            }
 
-        $mime = (new finfo(FILEINFO_MIME_TYPE))
-            ->file($file['tmp_name']);
+            $sellerId = (int) $_SESSION['user_id'];
+            $categoryId = (int) $category;
+            $instapayAccount = $instapay === '' ? null : $instapay;
+            $acceptsCash = $acceptsCod ? 1 : 0;
 
-        $imageInfo = @getimagesize($file['tmp_name']);
+            $statement = $conn->prepare(
+                "INSERT INTO products (
+                    seller_id, category_id, title, description, price,
+                    item_condition, image, instapay_account, accepts_cash, status
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'available')"
+            );
+            $statement->bind_param(
+                'iissssssi',
+                $sellerId,
+                $categoryId,
+                $title,
+                $description,
+                $price,
+                $condition,
+                $imagePath,
+                $instapayAccount,
+                $acceptsCash
+            );
+            $statement->execute();
 
-        if (
-            $size === false
-            || $size === 0
-            || $size > 5 * 1024 * 1024
-            || !in_array(
-                $mime,
-                ['image/jpeg', 'image/png', 'image/webp'],
-                true
-            )
-            || !$imageInfo
-            || $imageInfo[0] > 12000
-            || $imageInfo[1] > 12000
-        ) {
-            $previewErrors[] =
-                'Choose a real JPG, PNG or WEBP image, '
-                . 'up to 5 MB and 12000 pixels per side.';
+            $_SESSION['listing_published'] = true;
+            header('Location: product-form.php', true, 303);
+            exit;
+        } catch (mysqli_sql_exception $exception) {
+            if ($imagePath !== null && is_file(__DIR__ . '/' . $imagePath)) {
+                unlink(__DIR__ . '/' . $imagePath);
+            }
+
+            error_log($exception->getMessage());
+            $previewErrors[] = 'Could not save the listing. Please try again.';
+        } catch (RuntimeException $exception) {
+            $previewErrors[] = $exception->getMessage();
         }
     }
-
-    $previewSuccess = empty($previewErrors);
 }
 ?>
 
@@ -181,10 +186,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endforeach; ?>
             </ul>
         </div>
-    <?php elseif ($previewSuccess): ?>
+    <?php elseif ($listingPublished): ?>
         <div class="message success" role="status">
-            Validation passed in the browser and PHP.
-            Preview only: no item or image was saved.
+            Your listing was published successfully.
         </div>
     <?php endif; ?>
 
@@ -230,7 +234,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <?php foreach ($categories as $value => $label): ?>
                         <option
                             value="<?= escape($value) ?>"
-                            <?= $category === $value ? 'selected' : '' ?>
+                            <?= $category === (string) $value ? 'selected' : '' ?>
                         >
                             <?= escape($label) ?>
                         </option>
@@ -380,13 +384,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         "image/webp"
     ];
 
-    const allowedCategories = [
-        "books",
-        "electronics",
-        "lab",
-        "art",
-        "accessories"
-    ];
+    const allowedCategories = Array.from(categoryInput.options)
+        .map(option => option.value)
+        .filter(value => value !== "");
 
     const allowedConditions = [
         "like_new",
@@ -597,9 +597,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             return;
         }
 
-        // Allow submission to PHP for validation only.
+        // Submit the validated form to PHP.
         successMessage.textContent =
-            "Checking preview with PHP...";
+            "Publishing listing...";
     });
 })();
 </script>
