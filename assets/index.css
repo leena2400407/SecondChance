@@ -376,7 +376,8 @@ button {
   animation: fadeInDown 0.2s ease forwards;
 }
 
-.user-dropdown.show {
+.user-dropdown.show,
+.user-dropdown.is-open:not([hidden]) {
   display: block;
 }
 
