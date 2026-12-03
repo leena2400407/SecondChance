@@ -1,5 +1,3 @@
-
-
 <?php
 // Start the existing authentication/session system
 require_once __DIR__ . '/includes/auth.php';
@@ -9,6 +7,8 @@ requireLogin();
 
 // Connect to the existing MySQL database
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/wishlist.php';
+$savedProducts = wishlistIds((int) $_SESSION['user_id']);
 
 // Get the product ID from the URL
 $productId = isset($_GET['id'])
@@ -67,6 +67,7 @@ if ($productId > 0) {
         // Prepare data for the frontend
         $productData = [
             'id' => (int) $row['id'],
+            'status' => $row['status'],
             'title' => $row['title'],
             'description' => $row['description'],
             'price' => (float) $row['price'],
@@ -142,6 +143,7 @@ if ($productId > 0) {
         </div>
 
         <!-- Product content -->
+        <?php wishlistNotice(); ?>
         <section id="productDetails" hidden>
 
             <div class="details-topline">
@@ -166,13 +168,10 @@ if ($productId > 0) {
                             </span>
                         </div>
 
-                        <button
-                            type="button"
-                            id="detailsWishlist"
-                            class="details-wishlist"
-                            aria-label="Add to wishlist"
-                            title="Add to wishlist"
-                        >♡</button>
+                        <?php if ($productData && ($productData['status'] === 'available' || isset($savedProducts[$productId]))): ?>
+                            <?php wishlistButton($productId, 'details', isset($savedProducts[$productId]),
+                                'details-wishlist' . (isset($savedProducts[$productId]) ? ' is-active' : '')); ?>
+                        <?php endif; ?>
 
                         <img id="detailImage" src="" alt="Product image">
 
@@ -493,48 +492,6 @@ showAvailability('instapayStatus', product.instapay);
     // Seller avatar
     const avatar = document.getElementById('detailSellerAvatar');
     avatar.textContent = product.sellerAvatar || (product.sellerName || 'S').charAt(0).toUpperCase();
-
-    // Wishlist button: reuses the existing wishlist data if available.
-    const wishlistButton = document.getElementById('detailsWishlist');
-    let wishlist = [];
-
-    try {
-        wishlist = JSON.parse(localStorage.getItem('wishlist') || '[]');
-        if (!Array.isArray(wishlist)) wishlist = [];
-    } catch (error) {
-        wishlist = [];
-    }
-
-    function isWishlisted() {
-        return wishlist.some(item =>
-            Number(typeof item === 'object' ? item.id : item) === productId
-        );
-    }
-
-    function updateWishlistButton() {
-        const active = isWishlisted();
-        wishlistButton.textContent = active ? '♥' : '♡';
-        wishlistButton.classList.toggle('is-active', active);
-        wishlistButton.setAttribute(
-            'aria-label',
-            active ? 'Remove from wishlist' : 'Add to wishlist'
-        );
-    }
-
-    updateWishlistButton();
-
-    wishlistButton.addEventListener('click', function () {
-        if (isWishlisted()) {
-            wishlist = wishlist.filter(item =>
-                Number(typeof item === 'object' ? item.id : item) !== productId
-            );
-        } else {
-            wishlist.push(productId);
-        }
-
-        localStorage.setItem('wishlist', JSON.stringify(wishlist));
-        updateWishlistButton();
-    });
 
     // Contact seller: no contact details exist in the current mock data.
     document.getElementById('contactSellerBtn').addEventListener('click', function () {
