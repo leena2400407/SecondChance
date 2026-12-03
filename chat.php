@@ -500,66 +500,6 @@ function pickDefaultConversationId(array $sidebar): int
     return $bestId;
 }
 
-function resolveCategoryId(mysqli $conn, string $hint): int
-{
-    $h = strtolower($hint);
-    $preferredName = 'University Accessories';
-    if (preg_match('/arduino|raspberry|calc|casio|ti-84|electronic|sensor|computer|cs|engineering/', $h)) {
-        $preferredName = 'Electronics and Calculators';
-    } elseif (preg_match('/lab|coat|dissection|chem|model|microscope|med|pharm/', $h)) {
-        $preferredName = 'Lab Equipment';
-    } elseif (preg_match('/art|arch|draft|t-square|sketch|drawing/', $h)) {
-        $preferredName = 'Art and Architecture Supplies';
-    } elseif (preg_match('/book|calculus|textbook|notes|atlas|manual|edition/', $h)) {
-        $preferredName = 'Books and Notes';
-    }
-
-    $rows = chatRows($conn, 'SELECT id FROM categories WHERE name = ? LIMIT 1', 's', [$preferredName]);
-    if ($rows) {
-        return (int) $rows[0]['id'];
-    }
-    $fallback = chatRows($conn, 'SELECT id FROM categories ORDER BY id ASC LIMIT 1');
-    return $fallback ? (int) $fallback[0]['id'] : 1;
-}
-
-function ensureSellerForShowcase(mysqli $conn, string $sellerName, int $excludeUserId): int
-{
-    $clean = trim(preg_replace('/\s+/', ' ', $sellerName));
-    if ($clean === '') {
-        $clean = 'Campus Seller';
-    }
-
-    $slug = trim(preg_replace('/[^a-z0-9]+/', '.', strtolower($clean)), '.');
-    if ($slug === '') {
-        $slug = 'campus.seller';
-    }
-    $email = 'seller.' . substr($slug, 0, 60) . '@secondchance.local';
-
-    $existing = chatRows($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1', 's', [$email]);
-    if ($existing && (int) $existing[0]['id'] !== $excludeUserId) {
-        return (int) $existing[0]['id'];
-    }
-
-    if ($existing && (int) $existing[0]['id'] === $excludeUserId) {
-        $email = 'seller.' . substr($slug, 0, 50) . '.' . time() . '@secondchance.local';
-    }
-
-    $parts = explode(' ', $clean, 2);
-    $fname = mb_substr($parts[0], 0, 50);
-    $lname = isset($parts[1]) && trim($parts[1]) !== '' ? mb_substr(trim($parts[1]), 0, 50) : 'Seller';
-    $passHash = password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
-
-    $stmt = mysqli_prepare(
-        $conn,
-        "INSERT INTO users (fname, lname, email, password, role) VALUES (?, ?, ?, ?, 'user')"
-    );
-    mysqli_stmt_bind_param($stmt, 'ssss', $fname, $lname, $email, $passHash);
-    mysqli_stmt_execute($stmt);
-    $id = (int) mysqli_insert_id($conn);
-    mysqli_stmt_close($stmt);
-    return $id;
-}
-
 ensureChatSchema($conn);
 
 // Handle GET API endpoints
@@ -663,124 +603,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['api'])) {
 
             $started = findOrCreateConversationForProduct($conn, (int) $productId, $currentUserId);
             $convId = $started['conversation_id'];
-
-            $active = loadConversationDetail($conn, $convId, $currentUserId);
-            $messages = loadConversationMessages($conn, $convId, $currentUserId);
-            $sidebar = loadSidebarData($conn, $currentUserId);
-
-            chatJson([
-                'ok' => true,
-                'created' => $started['created'],
-                'active' => $active,
-                'messages' => $messages,
-                'sidebar' => $sidebar
-            ]);
-        }
-
-        if ($api === 'start_from_context') {
-            $rawId = filter_var($_POST['product_id'] ?? 0, FILTER_VALIDATE_INT);
-            $productId = ($rawId && $rawId > 0) ? (int) $rawId : 0;
-            $title = mb_substr(trim((string) ($_POST['title'] ?? '')), 0, 150);
-            $rawPrice = trim((string) ($_POST['price'] ?? '0'));
-            $price = is_numeric($rawPrice) ? (float) $rawPrice : 0.0;
-            $sellerName = mb_substr(trim((string) ($_POST['seller_name'] ?? '')), 0, 100);
-            $categoryName = mb_substr(trim((string) ($_POST['category_name'] ?? '')), 0, 100);
-            $conditionRaw = strtolower(trim((string) ($_POST['condition'] ?? 'good')));
-            $description = mb_substr(trim((string) ($_POST['description'] ?? '')), 0, 3000);
-            $location = mb_substr(trim((string) ($_POST['location'] ?? '')), 0, 255);
-            $instapay = (($_POST['instapay'] ?? '') === '1');
-
-            mysqli_begin_transaction($conn);
-            $inTransaction = true;
-
-            $resolvedProductId = 0;
-
-            if ($productId > 0) {
-                $byId = chatRows($conn, 'SELECT id, title FROM products WHERE id = ? LIMIT 1', 'i', [$productId]);
-                if ($byId && ($title === '' || strcasecmp($byId[0]['title'], $title) === 0)) {
-                    $resolvedProductId = (int) $byId[0]['id'];
-                }
-            }
-
-            if ($resolvedProductId === 0 && $title !== '') {
-                $byTitle = chatRows($conn, 'SELECT id FROM products WHERE LOWER(title) = LOWER(?) LIMIT 1', 's', [$title]);
-                if ($byTitle) {
-                    $resolvedProductId = (int) $byTitle[0]['id'];
-                }
-            }
-
-            if ($resolvedProductId === 0) {
-                if ($title === '' || $price <= 0) {
-                    throw new RuntimeException('Could not identify the product to start a chat.');
-                }
-
-                $sellerId = ensureSellerForShowcase($conn, $sellerName, $currentUserId);
-                $categoryId = resolveCategoryId($conn, $categoryName . ' ' . $title);
-                $itemCondition = 'good';
-                if (strpos($conditionRaw, 'like') !== false) {
-                    $itemCondition = 'like_new';
-                } elseif (strpos($conditionRaw, 'fair') !== false) {
-                    $itemCondition = 'fair';
-                }
-                if ($description === '') {
-                    $description = $title . ' listed on Second Chance campus marketplace.';
-                }
-                $instapayAcct = $instapay ? 'Campus InstaPay' : null;
-                $acceptsCash = 1;
-                $emptyImg = '';
-
-                $stmt = mysqli_prepare(
-                    $conn,
-                    "INSERT INTO products (seller_id, category_id, title, description, price, item_condition, image, instapay_account, accepts_cash, status)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'available')"
-                );
-                mysqli_stmt_bind_param(
-                    $stmt,
-                    'iissdsssi',
-                    $sellerId,
-                    $categoryId,
-                    $title,
-                    $description,
-                    $price,
-                    $itemCondition,
-                    $emptyImg,
-                    $instapayAcct,
-                    $acceptsCash
-                );
-                mysqli_stmt_execute($stmt);
-                $resolvedProductId = (int) mysqli_insert_id($conn);
-                mysqli_stmt_close($stmt);
-            }
-
-            $started = findOrCreateConversationForProduct($conn, $resolvedProductId, $currentUserId);
-            $convId = $started['conversation_id'];
-
-            if ($started['created']) {
-                $convMeta = chatRows(
-                    $conn,
-                    'SELECT c.seller_id, p.title, p.price FROM conversations c INNER JOIN products p ON p.id = c.product_id WHERE c.id = ? LIMIT 1',
-                    'i',
-                    [$convId]
-                );
-                if ($convMeta) {
-                    if ($location !== '') {
-                        chatExecute($conn, 'UPDATE conversations SET meetup_location = ? WHERE id = ? AND meetup_location IS NULL', 'si', [$location, $convId]);
-                    }
-                    $msgCount = chatRows($conn, 'SELECT COUNT(*) AS cnt FROM messages WHERE conversation_id = ?', 'i', [$convId]);
-                    if ((int) ($msgCount[0]['cnt'] ?? 0) === 0) {
-                        $welcome = 'Hi! Are you interested in "' . $convMeta[0]['title'] . '" (' . number_format((float) $convMeta[0]['price'], 2) . ' EGP)? Feel free to discuss the price, campus meetup location, or any details here.';
-                        chatExecute(
-                            $conn,
-                            "INSERT INTO messages (conversation_id, sender_id, message_type, body) VALUES (?, ?, 'text', ?)",
-                            'iis',
-                            [$convId, (int) $convMeta[0]['seller_id'], $welcome]
-                        );
-                    }
-                }
-            }
-
-            mysqli_commit($conn);
-            $inTransaction = false;
 
             $active = loadConversationDetail($conn, $convId, $currentUserId);
             $messages = loadConversationMessages($conn, $convId, $currentUserId);
@@ -1869,6 +1691,7 @@ if (file_exists(__DIR__ . '/includes/navbar.php')) {
                 <div style="font-size:32px;">💬</div>
                 <h3>Your Second Chance Messages</h3>
                 <p>Select a conversation from the left, or use the search bar above the chats to find conversations by name, product, or filter (listed, sold, unavailable, buying).</p>
+                <div class="chat-alert" id="chatEmptyNotice" role="alert" style="max-width:440px;"></div>
                 <button type="button" class="btn-mobile-threads" id="btnEmptyMobileThreads">☰ Browse Chats</button>
             </div>
 
@@ -2101,6 +1924,7 @@ if (file_exists(__DIR__ . '/includes/footer.php')) {
     const sellerConfirmPill = document.getElementById('sellerConfirmPill');
     const dealButtons = document.getElementById('dealButtons');
     const chatAlert = document.getElementById('chatAlert');
+    const chatEmptyNotice = document.getElementById('chatEmptyNotice');
     const messagesStream = document.getElementById('messagesStream');
     const quickChipsBar = document.getElementById('quickChipsBar');
     const chatForm = document.getElementById('chatForm');
@@ -2138,10 +1962,14 @@ if (file_exists(__DIR__ . '/includes/footer.php')) {
         if (!msg) {
             chatAlert.style.display = 'none';
             chatAlert.textContent = '';
+            chatEmptyNotice.style.display = 'none';
+            chatEmptyNotice.textContent = '';
             return;
         }
         chatAlert.textContent = msg;
         chatAlert.style.display = 'block';
+        chatEmptyNotice.textContent = msg;
+        chatEmptyNotice.style.display = 'block';
     }
 
     async function apiGet(params) {
@@ -2513,7 +2341,7 @@ if (file_exists(__DIR__ . '/includes/footer.php')) {
             if (pStatus === 'sold') {
                 btnHtml = `<span class="status-pill sold">Product already marked Sold</span>`;
             } else if (!iConfirmed) {
-                btnHtml = `<button type="button" class="btn-confirm-deal" id="btnConfirmDeal">✓ Confirm Agreed Terms</button>`;
+                btnHtml = `<button type="button" class="btn-confirm-deal" id="btnConfirmDeal">✓ Confirm &amp; Send Final Details</button>`;
             } else {
                 btnHtml = `
                     <span class="status-pill waiting">Waiting for ${escapeHtml(c.partner_role)}</span>
@@ -2586,8 +2414,7 @@ if (file_exists(__DIR__ . '/includes/footer.php')) {
         }
 
         const referrer = document.referrer || '';
-        const cameFromDetails = /product-details\.php/i.test(referrer);
-        if (!cameFromDetails) {
+        if (!/product-details\.php/i.test(referrer)) {
             return false;
         }
 
@@ -2599,37 +2426,16 @@ if (file_exists(__DIR__ . '/includes/footer.php')) {
             refProductId = 0;
         }
 
-        let selected = null;
-        try {
-            selected = JSON.parse(localStorage.getItem('selectedProduct') || 'null');
-        } catch (e) {
-            selected = null;
+        if (refProductId <= 0) {
+            return false;
         }
 
-        if (selected && (!refProductId || Number(selected.id) === refProductId)) {
-            const res = await apiPost('start_from_context', {
-                product_id: selected.id || 0,
-                title: selected.title || '',
-                price: selected.price || 0,
-                seller_name: selected.sellerName || '',
-                category_name: selected.majorName || selected.major || '',
-                condition: selected.condition || '',
-                description: selected.description || '',
-                location: selected.location || '',
-                instapay: selected.instapay ? '1' : '0'
-            });
-            if (res) {
-                applyFullState(res, true);
-                return true;
-            }
-        } else if (refProductId > 0) {
-            const res = await apiPost('start_conversation', {
-                product_id: refProductId
-            });
-            if (res) {
-                applyFullState(res, true);
-                return true;
-            }
+        const res = await apiPost('start_conversation', {
+            product_id: refProductId
+        });
+        if (res) {
+            applyFullState(res, true);
+            return true;
         }
         return false;
     }
