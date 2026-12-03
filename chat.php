@@ -121,8 +121,8 @@ function defaultPaymentForProduct(array $product): string
 {
     $acceptsCash = (int) ($product['accepts_cash'] ?? 1) === 1;
     $hasInstapay = trim((string) ($product['instapay_account'] ?? '')) !== '';
-    if ($acceptsCash && $hasInstapay) {
-        return 'Cash or InstaPay';
+    if ($acceptsCash) {
+        return 'Cash on Meetup';
     }
     if ($hasInstapay) {
         return 'InstaPay';
@@ -725,7 +725,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['api'])) {
             if (mb_strlen($location) < 2 || mb_strlen($location) > 255) {
                 throw new RuntimeException('Enter a meetup location (2 to 255 characters).');
             }
-            if ($payment === '') {
+            if (!in_array($payment, ['Cash on Meetup', 'InstaPay'], true)) {
                 $payment = 'Cash on Meetup';
             }
 
@@ -1805,8 +1805,6 @@ if (file_exists(__DIR__ . '/includes/navbar.php')) {
                 <select id="inputTermsPayment">
                     <option value="Cash on Meetup">Cash on Meetup</option>
                     <option value="InstaPay">InstaPay</option>
-                    <option value="Cash or InstaPay">Cash or InstaPay</option>
-                    <option value="Exchange">Item Exchange</option>
                 </select>
             </div>
             <div class="sc-field">
