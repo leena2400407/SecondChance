@@ -641,15 +641,11 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
           </a>
         <?php endforeach; ?>
 
-        <p id="liveProductsEmpty" <?= $dbProducts ? 'hidden' : '' ?> style="grid-column: 1 / -1; text-align: center; padding: 28px 16px; color: var(--color-secondary); font-size: 0.95rem;">
-          No listings available in this category yet.
-        </p>
       </div>
 
       <script>
       (function () {
         const grid = document.getElementById('liveProductsGrid');
-        const emptyBox = document.getElementById('liveProductsEmpty');
         const sortSelect = document.getElementById('sortSelect');
         if (!grid) return;
 
@@ -670,20 +666,12 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
             return Number(b.dataset.id) - Number(a.dataset.id);
           });
 
-          let visibleCount = 0;
           sorted.forEach(function (card) {
             const matches = activeCategory === 'all' || card.dataset.categoryId === activeCategory;
             card.hidden = !matches;
             card.style.display = matches ? '' : 'none';
-            if (matches) visibleCount++;
             grid.appendChild(card);
           });
-
-          if (emptyBox) {
-            grid.appendChild(emptyBox);
-            emptyBox.hidden = visibleCount > 0;
-            emptyBox.style.display = visibleCount > 0 ? 'none' : '';
-          }
         }
 
         function selectCategory(cat) {
@@ -700,6 +688,10 @@ $reviews = array_merge($reviews, loadStoredReviews($reviewsFile));
         catCards.forEach(function (card) {
           card.addEventListener('click', function () {
             selectCategory(card.getAttribute('data-category'));
+            const showcase = document.getElementById('showcaseSection');
+            if (showcase) {
+              showcase.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
           });
         });
 
