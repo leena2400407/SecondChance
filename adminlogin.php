@@ -1,7 +1,14 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 requireAdmin();
+
 require_once __DIR__ . '/includes/db.php';
+require_once __DIR__ . '/includes/UserRepository.php';
+require_once __DIR__ . '/includes/CreateUserCommand.php';
+require_once __DIR__ . '/includes/UpdateUserCommand.php';
+require_once __DIR__ . '/includes/DeleteUserCommand.php';
+
+$userRepository = new UserRepository($conn);
 
 function adminInput(string $key): string
 {
@@ -30,7 +37,6 @@ function adminWriteAudit(mysqli $conn, string $action, int $targetId): void
         'INSERT INTO admin_activity (admin_id, action, target_id)
          VALUES (?, ?, ?)'
     );
-
     $statement->bind_param('isi', $actorId, $action, $targetId);
     $statement->execute();
 }
@@ -99,31 +105,30 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $inTransaction = true;
 
         if ($action === 'delete') {
-            $statement = $conn->prepare(
-                "DELETE FROM users WHERE id = ? AND role = 'user'"
-            );
-            $statement->bind_param('i', $id);
-            $statement->execute();
+            $command = new DeleteUserCommand($userRepository);
 
-            if ($statement->affected_rows !== 1) {
+            if (!$command->execute($id)) {
                 $conn->rollback();
-                adminResponse(409, 'This account is an administrator or no longer exists.');
+                adminResponse(
+                    409,
+                    'This account is an administrator or no longer exists.'
+                );
             }
 
             adminWriteAudit($conn, 'delete_user', $id);
             $message = 'User deleted.';
             $responseStatus = 200;
         } elseif ($action === 'create') {
-            $statement = $conn->prepare(
-                'INSERT INTO users (fname, lname, email, phone, role, password)
-                 VALUES (?, ?, ?, ?, ?, ?)'
+            $command = new CreateUserCommand($userRepository);
+            $newId = $command->execute(
+                $fname,
+                $lname,
+                $email,
+                $phone,
+                $role,
+                $hash
             );
-            $statement->bind_param(
-                'ssssss', $fname, $lname, $email, $phone, $role, $hash
-            );
-            $statement->execute();
 
-            $newId = (int) $conn->insert_id;
             adminWriteAudit($conn, 'create_user', $newId);
             $message = 'User added.';
             $responseStatus = 201;
@@ -141,19 +146,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 adminResponse(404, 'This account no longer exists.');
             }
 
-            $statement = $conn->prepare(
-                "UPDATE users
-                 SET fname = ?, lname = ?, email = ?, phone = ?,
-                     role = IF(role = 'admin', 'admin', ?),
-                     password = COALESCE(?, password)
-                 WHERE id = ?"
+            $command = new UpdateUserCommand($userRepository);
+            $updated = $command->execute(
+                $id,
+                $fname,
+                $lname,
+                $email,
+                $phone,
+                $role,
+                $hash
             );
-            $statement->bind_param(
-                'ssssssi', $fname, $lname, $email, $phone, $role, $hash, $id
-            );
-            $statement->execute();
 
-            if ($statement->affected_rows > 0) {
+            if ($updated) {
                 adminWriteAudit($conn, 'update_user', $id);
                 $message = 'User updated.';
             } else {
@@ -175,7 +179,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
 
         if ((int) $exception->getCode() === 1451) {
-            adminResponse(409, 'This user is linked to other records and cannot be deleted.');
+            adminResponse(
+                409,
+                'This user is linked to other records and cannot be deleted.'
+            );
         }
 
         error_log($exception->getMessage());
@@ -183,11 +190,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 }
 
-$users = $conn->query(
-    'SELECT id, fname, lname, email, phone, role, created_at
-     FROM users
-     ORDER BY id DESC'
-)->fetch_all(MYSQLI_ASSOC);
+$users = $userRepository->findAll();
 
 $listings = $conn->query(
     "SELECT p.id, p.title, p.description, p.price, p.item_condition,
@@ -259,6 +262,7 @@ $adminData = json_encode(
         }
     </style>
 </head>
+
 <body>
 <?php require __DIR__ . '/includes/navbar.php'; ?>
 
@@ -271,12 +275,8 @@ $adminData = json_encode(
         </div>
 
         <div class="admin-panel-actions">
-            <a href="index.php" class="admin-button secondary">
-                View Marketplace
-            </a>
-            <a href="admin-tools.php" class="admin-button secondary">
-                Admin Tools
-            </a>
+            <a href="index.php" class="admin-button secondary">View Marketplace</a>
+            <a href="admin-tools.php" class="admin-button secondary">Admin Tools</a>
         </div>
     </header>
 
@@ -301,13 +301,10 @@ $adminData = json_encode(
                 </div>
 
                 <div class="admin-panel-actions">
-                    <button
-                        id="exportButton"
-                        class="admin-button secondary"
-                        type="button"
-                    >
+                    <button id="exportButton" class="admin-button secondary" type="button">
                         Export CSV
                     </button>
+
                     <button id="addUserButton" class="admin-button" type="button" hidden>
                         + Add User
                     </button>
@@ -319,6 +316,7 @@ $adminData = json_encode(
                     Search
                     <input id="searchInput" type="search">
                 </label>
+
                 <label id="statusControl" for="statusFilter">
                     Status
                     <select id="statusFilter">
@@ -348,10 +346,12 @@ $adminData = json_encode(
 <dialog id="adminDialog" class="admin-dialog" aria-labelledby="dialogHeading">
     <div class="admin-dialog-heading">
         <h2 id="dialogHeading">Record Details</h2>
+
         <button id="closeDialog" class="admin-button secondary" type="button">
             Close
         </button>
     </div>
+
     <div id="dialogBody"></div>
 </dialog>
 
