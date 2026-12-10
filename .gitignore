@@ -1,0 +1,6 @@
+/includes/hosting-config.php
+/.env
+/data/reviews.json
+/uploads/products/
+/sch.sql
+*.zip
