@@ -8,7 +8,87 @@ $userName = escape($rawName);
 $userFirstInitial = $isLoggedIn
     ? escape(mb_strtoupper(mb_substr($rawName, 0, 1, 'UTF-8'), 'UTF-8'))
     : '';
+
+require_once __DIR__ . '/db.php';
+require_once dirname(__DIR__) . '/models/navigation.php';
+
+$menuByParent = [];
+try {
+    $menuByParent = loadNavigation($conn, $isLoggedIn, $isAdminUser);
+} catch (mysqli_sql_exception $exception) {
+    error_log('Could not read menu_items: ' . $exception->getMessage());
+}
+
+$renderMenuItem = static function (array $item) use (&$renderMenuItem, $menuByParent): bool {
+    $id = (int) $item['id'];
+    $path = $item['path'] ?? '';
+    $validPath = preg_match('/\A[a-zA-Z0-9_-]+\.php(?:#[a-zA-Z0-9_-]+)?\z/', $path);
+    $children = $menuByParent[$id] ?? [];
+
+    ob_start();
+    foreach ($children as $child) {
+        $renderMenuItem($child);
+    }
+    $childLinks = ob_get_clean();
+
+    if (!$validPath && $childLinks === '') {
+        return false;
+    }
+    ?>
+    <li>
+        <?php if ($childLinks !== ''): ?>
+            <details class="sc-nav-group">
+                <summary class="nav-link"><?= escape($item['label']) ?></summary>
+                <ul class="sc-nav-children">
+                    <?php if ($validPath): ?>
+                        <li><a class="nav-link" href="<?= escape($path) ?>"><?= escape($item['label']) ?></a></li>
+                    <?php endif; ?>
+                    <?= $childLinks ?>
+                </ul>
+            </details>
+        <?php else: ?>
+            <a class="nav-link" href="<?= escape($path) ?>"><?= escape($item['label']) ?></a>
+        <?php endif; ?>
+    </li>
+    <?php
+    return true;
+};
+
+ob_start();
+foreach ($menuByParent[0] ?? [] as $menuItem) {
+    $renderMenuItem($menuItem);
+}
+$dynamicLinks = trim(ob_get_clean());
 ?>
+
+<style>
+    .navbar-header .sc-nav-group { position: relative; }
+    .navbar-header .sc-nav-group summary { cursor: pointer; }
+    .navbar-header .sc-nav-children {
+        position: absolute;
+        inset-inline-start: 0;
+        top: 100%;
+        z-index: 1100;
+        min-width: 12rem;
+        width: max-content;
+        max-width: min(20rem, 90vw);
+        list-style: none;
+        margin: 0;
+        padding: .4rem;
+        background: #fff;
+        border: 1px solid #e5e9e5;
+        border-radius: .65rem;
+        box-shadow: 0 8px 24px #22223b20;
+    }
+    .navbar-header .sc-nav-children .sc-nav-children {
+        position: static;
+        min-width: 0;
+        box-shadow: none;
+    }
+    @media (max-width: 1000px) {
+        .navbar-header .sc-nav-children { position: static; }
+    }
+</style>
 
 <!-- Announcement Bar -->
 <div class="top-bar">
@@ -65,6 +145,9 @@ $userFirstInitial = $isLoggedIn
              aria-label="Main navigation">
 
             <ul class="nav-links">
+                <?php if ($dynamicLinks !== ''): ?>
+                    <?= $dynamicLinks ?>
+                <?php else: ?>
                 <li>
                     <a href="index.php" class="nav-link">Home</a>
                 </li>
@@ -95,6 +178,7 @@ $userFirstInitial = $isLoggedIn
                         How It Works
                     </a>
                 </li>
+                <?php endif; ?>
             </ul>
         </nav>
 

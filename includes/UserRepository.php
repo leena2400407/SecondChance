@@ -83,4 +83,15 @@ public function deleteStandardUser(int $id): bool
     return $statement->affected_rows === 1;
 }
     
+    public function lockExisting(int $id): bool
+    {
+        $check = $this->conn->prepare(
+            'SELECT id FROM users WHERE id = ? FOR UPDATE'
+        );
+        $check->bind_param('i', $id);
+        $check->execute();
+        $existing = $check->get_result()->fetch_assoc();
+        $check->close();
+        return $existing !== null && $existing !== false;
+    }
 }

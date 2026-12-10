@@ -1,21 +1,23 @@
 <?php
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+require_once dirname(__DIR__) . '/includes/admin-user-validation.php';
+require_once __DIR__ . '/Database.php';
 
-$servername = "localhost";
-$USERNAME = "root";
-$PASSWORD = "";
-$DB = "sch";
+require_once __DIR__ . '/environment.php';
+$config = secondChanceConfig();
+$servername = $config['host'];
+$USERNAME = $config['username'];
+$PASSWORD = $config['password'];
+$DB = $config['database'];
+unset($config);
 
 
 try {
-    $conn = mysqli_connect(
+    $conn = Database::getInstance(
         $servername,
         $USERNAME,
         $PASSWORD,
         $DB
-    );
-
-    mysqli_set_charset($conn, "utf8mb4");
+    )->getConnection();
 } catch (mysqli_sql_exception $e) {
     error_log($e->getMessage());
 

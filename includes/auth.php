@@ -17,7 +17,8 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 if (!defined('BASE_URL')) {
-    define('BASE_URL', '/SecondChance');
+    require_once __DIR__ . '/environment.php';
+    define('BASE_URL', secondChanceConfig()['base_url']);
 }
 const SESSION_IDLE_SECONDS = 900; // 15 minutes
 

@@ -1,16 +1,4 @@
 <?php
-require_once __DIR__ . '/listing-functions.php';
-
-function wishlistIds(int $userId): array
-{
-    $rows = listingRows(
-        'SELECT product_id FROM wishlist_items WHERE user_id = ?',
-        'i',
-        [$userId]
-    );
-
-    return array_fill_keys(array_column($rows, 'product_id'), true);
-}
 
 function wishlistButton(
     int $productId,
