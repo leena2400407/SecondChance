@@ -6,235 +6,124 @@
 document.addEventListener('DOMContentLoaded', function () {
   window.SC_PRODUCTS = window.SC_PRODUCTS || [];
 
-  // --------------------------------------------------------------------------
-  // AI Fair Price Suggestion Demo Widget
-  // Standout Feature from Project Prompt
-  // --------------------------------------------------------------------------
-  const aiItemSelect = document.getElementById('aiItemSelect');
-  const aiCalcBtn = document.getElementById('aiCalcBtn');
-  const aiOutputBox = document.getElementById('aiOutputBox');
-  const aiResultRange = document.getElementById('aiResultRange');
-  const aiExplanationText = document.getElementById('aiExplanationText');
-  const aiBarFill = document.getElementById('aiBarFill');
+  const priceButton = document.getElementById('aiCalcBtn');
+  if (priceButton) {
+    const result = document.getElementById('aiResultRange');
+    const explanation = document.getElementById('aiExplanationText');
+    const format = new Intl.NumberFormat('en-EG', { maximumFractionDigits: 2 });
 
-  // Benchmark Price Data for College Marketplace
-  const priceEstimates = {
-    arduino_uno: {
-      name: "Arduino Uno Rev3 Starter Kit",
-      base: 450,
-      min: 400,
-      max: 560,
-      salesCount: 8,
-      unis: "GUC, Cairo University, Ain Shams"
-    },
-    casio_991: {
-      name: "Casio fx-991EX Scientific Calculator",
-      base: 440,
-      min: 410,
-      max: 490,
-      salesCount: 15,
-      unis: "AUC, Cairo University, Helwan"
-    },
-    ti84_calc: {
-      name: "TI-84 Plus Graphing Calculator",
-      base: 1950,
-      min: 1800,
-      max: 2200,
-      salesCount: 5,
-      unis: "GUC & AUC Engineering"
-    },
-    stewart_calc: {
-      name: "Stewart Calculus 8th/9th Edition",
-      base: 250,
-      min: 210,
-      max: 290,
-      salesCount: 12,
-      unis: "Engineering & Science Faculties"
-    },
-    medical_coat: {
-      name: "Medical Cotton Lab Coat + Dissection Kit",
-      base: 320,
-      min: 280,
-      max: 360,
-      salesCount: 10,
-      unis: "Kasr Al Ainy & Ain Shams Medicine"
-    },
-    architecture_set: {
-      name: "Rotring Technical Pens & 90cm T-Square",
-      base: 480,
-      min: 440,
-      max: 540,
-      salesCount: 7,
-      unis: "Applied Arts & Architecture Hubs"
-    },
-    raspberry_pi: {
-      name: "Raspberry Pi 4 Model B (4GB RAM)",
-      base: 1800,
-      min: 1650,
-      max: 1980,
-      salesCount: 6,
-      unis: "Computer & AI Faculties"
-    }
-  };
+    const nameInput = document.getElementById('aiItemName');
+    const photoInput = document.getElementById('aiItemPhoto');
+    const byName = document.getElementById('aiFindName');
+    const byPhoto = document.getElementById('aiFindPhoto');
+    const matchStatus = document.getElementById('aiMatchStatus');
+    const matches = document.getElementById('aiProductMatches');
+    let confirmedItem = null;
+    let catalogPromise;
+    let busy = false;
 
-  if (aiCalcBtn && aiItemSelect) {
-    aiCalcBtn.addEventListener('click', function () {
-      const selectedKey = aiItemSelect.value;
-      const conditionRadio = document.querySelector('input[name="ai_condition"]:checked');
-      const condition = conditionRadio ? conditionRadio.value : 'like_new';
-      const hasAccessories = document.getElementById('aiAccessories') ? document.getElementById('aiAccessories').checked : true;
-
-      const itemData = priceEstimates[selectedKey] || priceEstimates.arduino_uno;
-
-      // Condition multipliers
-      let multiplier = 1.0;
-      if (condition === 'new') multiplier = 1.15;
-      else if (condition === 'like_new') multiplier = 1.0;
-      else if (condition === 'good') multiplier = 0.85;
-      else if (condition === 'fair') multiplier = 0.70;
-
-      if (!hasAccessories) multiplier *= 0.90;
-
-      const calculatedMin = Math.round((itemData.min * multiplier) / 10) * 10;
-      const calculatedMax = Math.round((itemData.max * multiplier) / 10) * 10;
-      const calculatedSweetSpot = Math.round(((calculatedMin + calculatedMax) / 2) / 10) * 10;
-
-      // Animate calculation state
-      aiCalcBtn.innerHTML = `
-        <svg class="spin-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
-          <path d="M12 2a10 10 0 0 1 10 10"></path>
-        </svg>
-        Analyzing College Transactions...
-      `;
-      aiCalcBtn.disabled = true;
-
-      setTimeout(() => {
-        aiCalcBtn.innerHTML = `
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
-          Re-Calculate Fair Price
-        `;
-        aiCalcBtn.disabled = false;
-
-        if (aiResultRange) {
-          aiResultRange.textContent = `${calculatedMin} – ${calculatedMax} EGP`;
-        }
-        if (aiExplanationText) {
-          aiExplanationText.innerHTML = `
-            <strong>Recommendation:</strong> Asking around <strong>${calculatedSweetSpot} EGP</strong> is estimated to sell within <strong>48 hours</strong> on campus.
-            <br><span style="color: var(--color-lavender); font-size: 0.78rem;">Based on ${itemData.salesCount} verified student transactions in ${itemData.unis} during the last 30 days.</span>
-          `;
-        }
-        if (aiBarFill) {
-          aiBarFill.style.width = `${Math.min(95, Math.max(35, multiplier * 65))}%`;
-        }
-        showToast(`AI calculated fair price: ${calculatedMin}–${calculatedMax} EGP`);
-      }, 450);
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // AI Photo Upload Dropzone
-  // --------------------------------------------------------------------------
-  const aiPhotoDropzone  = document.getElementById('aiPhotoDropzone');
-  const aiPhotoInput     = document.getElementById('aiPhotoInput');
-  const aiUploadEmpty    = document.getElementById('aiUploadEmpty');
-  const aiUploadPreview  = document.getElementById('aiUploadPreview');
-  const aiPreviewImg     = document.getElementById('aiPreviewImg');
-  const aiPreviewName    = document.getElementById('aiPreviewName');
-  const aiRemovePhotoBtn = document.getElementById('aiRemovePhotoBtn');
-
-  let aiHasPhoto = false;
-
-  function showPhotoPreview(file) {
-    if (!file || !file.type.startsWith('image/')) {
-      showToast('Please upload a valid image file.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = function (e) {
-      if (aiPreviewImg)    aiPreviewImg.src           = e.target.result;
-      if (aiPreviewName)   aiPreviewName.textContent  = file.name;
-      if (aiUploadEmpty)   aiUploadEmpty.style.display   = 'none';
-      if (aiUploadPreview) aiUploadPreview.style.display = 'flex';
-      aiHasPhoto = true;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function clearPhotoPreview() {
-    if (aiPreviewImg)    aiPreviewImg.src             = '';
-    if (aiPreviewName)   aiPreviewName.textContent    = '';
-    if (aiUploadEmpty)   aiUploadEmpty.style.display  = 'flex';
-    if (aiUploadPreview) aiUploadPreview.style.display = 'none';
-    if (aiPhotoInput)    aiPhotoInput.value           = '';
-    aiHasPhoto = false;
-  }
-
-  if (aiPhotoDropzone) {
-    // Click on dropzone → trigger file picker (ignore clicks on the remove button)
-    aiPhotoDropzone.addEventListener('click', function (e) {
-      if (aiRemovePhotoBtn && (e.target === aiRemovePhotoBtn || aiRemovePhotoBtn.contains(e.target))) return;
-      aiPhotoInput && aiPhotoInput.click();
-    });
-
-    // File chosen via picker
-    if (aiPhotoInput) {
-      aiPhotoInput.addEventListener('change', function () {
-        if (this.files && this.files[0]) {
-          showPhotoPreview(this.files[0]);
-        }
-      });
+    async function request(fields) {
+      const response = await fetch('price-check.php', { method: 'POST', body: fields });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'AI Price Check request failed.');
+      return data;
     }
 
-    // Drag & drop handlers
-    aiPhotoDropzone.addEventListener('dragover', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      aiPhotoDropzone.classList.add('drag-over');
-    });
-
-    aiPhotoDropzone.addEventListener('dragleave', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      aiPhotoDropzone.classList.remove('drag-over');
-    });
-
-    aiPhotoDropzone.addEventListener('drop', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      aiPhotoDropzone.classList.remove('drag-over');
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) showPhotoPreview(file);
-    });
-  }
-
-  // Remove photo button
-  if (aiRemovePhotoBtn) {
-    aiRemovePhotoBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      clearPhotoPreview();
-    });
-  }
-
-  // Patch AI calc button to show photo note when a photo is attached
-  if (aiCalcBtn && aiExplanationText) {
-    aiCalcBtn.addEventListener('click', function () {
-      if (aiHasPhoto) {
-        setTimeout(function () {
-          let photoNote = aiExplanationText.querySelector('.photo-note');
-          if (!photoNote) {
-            photoNote = document.createElement('span');
-            photoNote.className = 'photo-note';
-            photoNote.style.cssText = 'display:block; color:var(--color-mauve); font-size:0.78rem; margin-top:6px;';
-            aiExplanationText.appendChild(photoNote);
-          }
-          photoNote.innerHTML = '📷 Product photo analyzed — condition estimate refined.';
-        }, 460);
-      } else {
-        const existing = aiExplanationText.querySelector('.photo-note');
-        if (existing) existing.remove();
+    function getCatalog() {
+      if (!catalogPromise) {
+        catalogPromise = request(new URLSearchParams({action:'catalog'})).then(data => data.products);
+        catalogPromise.catch(() => { catalogPromise = null; });
       }
+      return catalogPromise;
+    }
+
+    function clearSelection() {
+      confirmedItem = null;
+      priceButton.disabled = true;
+      matches.replaceChildren();
+      result.textContent = '';
+      explanation.textContent = 'Select an item and condition to get a demo estimate.';
+      matchStatus.textContent = '';
+    }
+
+    function setBusy(value) {
+      busy = value;
+      byName.disabled = byPhoto.disabled = nameInput.disabled = photoInput.disabled = value;
+      priceButton.disabled = value || !confirmedItem;
+      for (const control of document.querySelectorAll('input[name="ai_condition"], #aiAccessories')) control.disabled = value;
+    }
+
+    function showMatches(products) {
+      for (const product of products) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'ai-calc-btn';
+        button.textContent = 'Confirm ' + product.label;
+        button.addEventListener('click', () => {
+          if (busy) return;
+          confirmedItem = product.id;
+          matchStatus.textContent = 'Confirmed: ' + product.label;
+          matches.replaceChildren();
+          priceButton.disabled = false;
+        });
+        matches.append(button);
+      }
+    }
+
+    async function identify(photoMode) {
+      if (busy) return;
+      clearSelection();
+      const file = photoInput.files[0];
+      const name = nameInput.value.trim();
+      if (photoMode ? !file : !name) {
+        matchStatus.textContent = photoMode ? 'Choose a photo first.' : 'Enter a product name first.';
+        return;
+      }
+      setBusy(true);
+      matchStatus.textContent = photoMode ? 'Preparing browser AI (first run downloads the model)…' : 'Looking for the product…';
+      try {
+        if (photoMode) {
+          const {identifyPhoto} = await import('./product-vision.js');
+          const catalog = await getCatalog();
+          const answer = await identifyPhoto(file, message => { matchStatus.textContent = message; });
+          matchStatus.textContent = answer.message;
+          const products = answer.ids.filter(id => Object.hasOwn(catalog,id)).map(id => ({id,label:catalog[id]}));
+          showMatches(products);
+        } else {
+          const data = await request(new URLSearchParams({action:'identify',name}));
+          matchStatus.textContent = data.matches.length ? 'Confirm the matching product before estimating.' : 'No supported model matched. Try the exact product name.';
+          showMatches(data.matches);
+        }
+      } catch (error) {
+        matchStatus.textContent = (error.message || 'Recognition failed.') + (photoMode ? ' Try name search if recognition is unavailable.' : '');
+      } finally { setBusy(false); }
+    }
+
+    byName.addEventListener('click', () => identify(false));
+    byPhoto.addEventListener('click', () => identify(true));
+    nameInput.addEventListener('input', clearSelection);
+    photoInput.addEventListener('change', clearSelection);
+    for (const control of document.querySelectorAll('input[name="ai_condition"], #aiAccessories')) {
+      control.addEventListener('change', () => {result.textContent = ''; explanation.textContent = 'Click Estimate to update the price.';});
+    }
+
+    priceButton.addEventListener('click', async function () {
+      if (!confirmedItem || busy) return;
+      const fields = new URLSearchParams({
+        item: confirmedItem,
+        condition: document.querySelector('input[name="ai_condition"]:checked').value,
+        accessories: document.getElementById('aiAccessories').checked ? '1' : '0'
+      });
+      setBusy(true);
+      result.textContent = '';
+      explanation.textContent = 'Calculating estimate…';
+      try {
+        const data = await request(fields);
+        result.textContent = format.format(data.estimate) + ' EGP';
+        explanation.textContent = '';
+      } catch (error) {
+        explanation.textContent = error.message || 'Could not reach the price estimator. Please try again.';
+      } finally { setBusy(false); }
     });
   }
 

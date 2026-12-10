@@ -3245,3 +3245,23 @@ button {
     background: #4A4E69;
     color: #F2E9E4;
 }
+@media (min-width: 901px) {
+    .navbar-header .brand-logo,
+    .navbar-header .nav-actions {
+        flex-shrink: 0;
+    }
+
+    .navbar-header .main-navigation {
+        min-width: 0;
+    }
+
+    .navbar-header .main-navigation > .nav-links {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px 12px;
+    }
+
+    .navbar-header .main-navigation > .nav-links > li {
+        flex: 0 0 auto;
+    }
+}
