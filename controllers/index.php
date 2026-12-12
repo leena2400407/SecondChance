@@ -50,24 +50,14 @@ $reviewErrors = [];
 $reviewFlash = $_SESSION['review_flash'] ?? '';
 unset($_SESSION['review_flash']);
 
+$reviewModerationError = $_SESSION['review_moderation_error'] ?? '';
+unset($_SESSION['review_moderation_error']);
+
 $reviewName = isLoggedIn() ? ($_SESSION['full_name'] ?? $_SESSION['fname'] ?? '') : '';
 $reviewQuote = '';
 $editReviewId = '';
 $showReviewForm = false;
 
-function reviewFallbackId(array $item): string
-{
-    $existingId = $item['id'] ?? '';
-    if (is_string($existingId) && $existingId !== '') {
-        return $existingId;
-    }
-
-    return substr(
-        sha1(($item['name'] ?? '') . '|' . ($item['created_at'] ?? '') . '|' . ($item['quote'] ?? '')),
-        0,
-        16
-    );
-}
 
 function canEditStoredReview(array $item, string $reviewId): bool
 {
@@ -91,6 +81,27 @@ function canEditStoredReview(array $item, string $reviewId): bool
     return empty($item['id']);
 }
 
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && formText('action') === 'delete_review') {
+
+    if (!isAdmin() || !validToken()) {
+        http_response_code(403);
+        exit('You are not authorized to delete reviews.');
+    }
+
+    $deleteError = deleteStoredReview(
+        $reviewsFile,
+        formText('review_id')
+    );
+
+    if ($deleteError === null) {
+        $_SESSION['review_flash'] = 'Review deleted successfully.';
+    } else {
+        $_SESSION['review_moderation_error'] = $deleteError;
+    }
+
+    header('Location: index.php#testimonialsSection');
+    exit;
+}
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array(formText('action'), ['add_review', 'edit_review'], true)) {
     $reviewAction = formText('action');

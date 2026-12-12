@@ -595,6 +595,12 @@ $conditionMeta = [
         </div>
       <?php endif; ?>
 
+      <?php if ($reviewModerationError !== ''): ?>
+      <div role="alert" style="max-width:640px; margin:0 auto 24px; padding:12px 18px; border-radius:10px; background:#fce8e8; color:#a02136; text-align:center;">
+        <?= escape($reviewModerationError) ?>
+      </div>
+      <?php endif; ?>
+
       <div class="testimonials-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
         <?php foreach ($reviews as $review): ?>
           <?php $initial = mb_strtoupper(mb_substr($review['name'], 0, 1, 'UTF-8'), 'UTF-8'); ?>
@@ -609,18 +615,47 @@ $conditionMeta = [
                   <h4><?= escape($review['name']) ?></h4>
                 </div>
               </div>
-              <?php if (!empty($review['can_edit']) && $review['id'] !== ''): ?>
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm edit-review-btn"
-                  data-review-id="<?= escape($review['id']) ?>"
-                  data-review-name="<?= escape($review['name']) ?>"
-                  data-review-quote="<?= escape($review['quote']) ?>"
-                  style="padding:5px 12px; font-size:0.78rem;"
-                >
-                  Edit
-                </button>
-              <?php endif; ?>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+
+    <?php if (!empty($review['can_edit']) && $review['id'] !== ''): ?>
+        <button
+            type="button"
+            class="btn btn-secondary btn-sm edit-review-btn"
+            data-review-id="<?= escape($review['id']) ?>"
+            data-review-name="<?= escape($review['name']) ?>"
+            data-review-quote="<?= escape($review['quote']) ?>"
+            style="padding:5px 12px; font-size:0.78rem;"
+        >
+            Edit
+        </button>
+    <?php endif; ?>
+
+    <?php if (isAdmin() && $review['id'] !== ''): ?>
+        <form
+            method="post"
+            action="index.php#testimonialsSection"
+            style="margin:0;"
+            onsubmit="return confirm('Permanently delete this review?');"
+        >
+            <input type="hidden" name="csrf_token"
+                value="<?= escape($_SESSION['csrf_token']) ?>">
+
+            <input type="hidden" name="action"
+                value="delete_review">
+
+            <input type="hidden" name="review_id"
+                value="<?= escape($review['id']) ?>">
+
+            <button
+                type="submit"
+                class="btn btn-secondary btn-sm"
+                style="padding:5px 12px; font-size:0.78rem; color:#a02136; border-color:#a02136;"
+            >
+                Delete
+            </button>
+        </form>
+    <?php endif; ?>
+  </div>
             </div>
           </div>
         <?php endforeach; ?>
