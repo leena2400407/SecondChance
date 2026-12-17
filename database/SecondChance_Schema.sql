@@ -35,7 +35,6 @@ CREATE TABLE products (
     item_condition ENUM('like_new','good','fair') NOT NULL,
     image VARCHAR(255) NOT NULL,
     instapay_account VARCHAR(20) DEFAULT NULL,
-    admin_hidden TINYINT UNSIGNED NOT NULL DEFAULT 0,
     accepts_cash TINYINT UNSIGNED NOT NULL DEFAULT 1,
     status ENUM('available','reserved','sold','hidden') NOT NULL DEFAULT 'available',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -137,18 +136,6 @@ INSERT INTO menu_items (parent_id, label, path, visibility, sort_order) VALUES
 -- only a conversation participant can open it or post a message.
 -- Menu visibility controls display. PHP routes still enforce permissions.
 
-CREATE TABLE listing_reports (
-    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    product_id INT UNSIGNED NOT NULL,
-    reporter_id INT UNSIGNED NOT NULL,
-    reason VARCHAR(500) NOT NULL,
-    status ENUM('open','resolved') NOT NULL DEFAULT 'open',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    resolved_at TIMESTAMP NULL DEFAULT NULL,
-    UNIQUE KEY uq_report_product_user (product_id, reporter_id),
-    FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-    FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE admin_activity (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

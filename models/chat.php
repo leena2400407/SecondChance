@@ -102,7 +102,7 @@ function findOrCreateConversationForProduct(mysqli $conn, int $productId, int $u
 {
     $products = chatRows(
         $conn,
-        'SELECT id, seller_id, title, price, status, admin_hidden, accepts_cash, instapay_account
+        'SELECT id, seller_id, title, price, status, accepts_cash, instapay_account
          FROM products WHERE id = ? LIMIT 1',
         'i',
         [$productId]
@@ -113,9 +113,6 @@ function findOrCreateConversationForProduct(mysqli $conn, int $productId, int $u
     }
 
     $product = $products[0];
-    if ((int) $product['admin_hidden'] === 1) {
-        throw new RuntimeException('This product is currently unavailable.');
-    }
 
     $sellerId = (int) $product['seller_id'];
     if ($sellerId === $userId) {
@@ -288,7 +285,7 @@ function loadSidebarData(mysqli $conn, int $userId): array
         "SELECT p.id, p.title, p.price, p.status, p.image, cat.name AS category_name
          FROM products p
          LEFT JOIN categories cat ON cat.id = p.category_id
-         WHERE p.seller_id = ? AND p.admin_hidden = 0
+         WHERE p.seller_id = ? 
          ORDER BY p.id DESC",
         'i',
         [$userId]
@@ -372,7 +369,6 @@ function loadSidebarData(mysqli $conn, int $userId): array
             p.title AS product_title,
             p.price AS asking_price,
             p.status AS product_status,
-            p.admin_hidden AS product_admin_hidden,
             p.image AS product_image,
             cat.name AS category_name,
             TRIM(CONCAT(seller.fname, ' ', seller.lname)) AS seller_name,
@@ -392,14 +388,13 @@ function loadSidebarData(mysqli $conn, int $userId): array
 
     $buyingThreads = [];
     foreach ($buyingRows as $row) {
-        $effectiveStatus = ((int) $row['product_admin_hidden'] === 1) ? 'hidden' : $row['product_status'];
         $buyingThreads[] = [
             'id' => (int) $row['id'],
             'product_id' => (int) $row['product_id'],
             'product_title' => $row['product_title'],
             'category_name' => $row['category_name'] ?? 'Campus Item',
             'asking_price' => (float) $row['asking_price'],
-            'product_status' => $effectiveStatus,
+            'product_status' => $row['product_status'],
             'product_image' => productImagePath($row['product_image']),
             'partner_name' => $row['seller_name'],
             'partner_role' => 'Seller',

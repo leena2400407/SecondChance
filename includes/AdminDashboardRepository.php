@@ -10,7 +10,7 @@ final class AdminDashboardRepository
     {
         return $this->conn->query(
             "SELECT p.id, p.title, p.description, p.price, p.item_condition,
-                    p.status, p.admin_hidden, p.accepts_cash, p.created_at,
+                    p.status, p.accepts_cash, p.created_at,
                     COALESCE(c.name, 'Uncategorized') AS category,
                     CONCAT(u.fname, ' ', u.lname) AS seller
              FROM products AS p

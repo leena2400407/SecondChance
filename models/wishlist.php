@@ -10,7 +10,6 @@ function prepareWishlistSave($conn)
         FROM products AS p
         WHERE p.id = ?
         AND p.status = 'available'
-        AND p.admin_hidden = 0
         ON DUPLICATE KEY UPDATE created_at = wishlist_items.created_at"
     );
 }

@@ -13,16 +13,6 @@ function toolsQuery(
     return $statement;
 }
 
-function setAdminListingVisibility($conn, $hidden, $targetId)
-{
-    return toolsQuery(
-        $conn,
-        'UPDATE products SET admin_hidden = ?
-        WHERE id = ? AND admin_hidden = ?',
-        'iii',
-        [$hidden, $targetId, 1 - $hidden]
-    );
-}
 
 function addCategory($conn, $name)
 {

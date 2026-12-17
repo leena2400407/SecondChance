@@ -10,7 +10,7 @@ function getSoldListingTotals($conn)
     return $conn->query(
         "SELECT COUNT(*) AS sold_count, COALESCE(SUM(price), 0) AS sold_total
         FROM products
-        WHERE status = 'sold' AND admin_hidden = 0"
+        WHERE status = 'sold'"
     );
 }
 
@@ -29,7 +29,7 @@ function getAvailableListings($conn)
         FROM products p
         LEFT JOIN categories c ON c.id = p.category_id
         LEFT JOIN users u ON u.id = p.seller_id
-        WHERE p.status = 'available' AND p.admin_hidden = 0
+        WHERE p.status = 'available'
         ORDER BY p.id DESC"
     );
 }

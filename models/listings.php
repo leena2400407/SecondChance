@@ -69,7 +69,6 @@ function preparePublicListingLookup($conn)
         INNER JOIN users u
         ON p.seller_id = u.id
         WHERE p.id = ?
-        AND p.admin_hidden = 0
         LIMIT 1");
 }
 

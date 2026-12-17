@@ -54,7 +54,6 @@ function prepareProfileWishlist($conn)
         LEFT JOIN categories c
         ON c.id = p.category_id
         WHERE wi.user_id = ?
-        AND p.admin_hidden = 0
         ORDER BY wi.created_at DESC"
 );
 }

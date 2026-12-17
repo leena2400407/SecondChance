@@ -10,10 +10,6 @@ require_once dirname(__DIR__) . '/models/admin-tools.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
 requireAdmin();
 
-if (($_GET['mode'] ?? '') === 'report') {
-    http_response_code(404);
-    exit;
-}
 
 require_once dirname(__DIR__) . '/includes/db.php';
 
@@ -50,8 +46,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $name = toolsText('name');
 
         if (!in_array($action, [
-            'hide_listing',
-            'restore_listing',
             'add_category',
             'rename_category',
             'delete_category',
@@ -72,13 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $inTransaction = true;
 
         switch ($action) {
-            case 'hide_listing':
-            case 'restore_listing':
-                $hidden = $action === 'hide_listing' ? 1 : 0;
-
-                $statement = setAdminListingVisibility($conn, $hidden, $targetId);
-                break;
-
+            
             case 'add_category':
                 $statement = addCategory($conn, $name);
                 $targetId = (int) $conn->insert_id;
@@ -103,10 +91,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->commit();
         $inTransaction = false;
 
-        if (in_array($action, ['hide_listing', 'restore_listing'], true)
-            && toolsText('from_dashboard') === '1') {
-            toolsRedirect('adminlogin.php');
-        }
 
         $_SESSION['admin_tools_notice'] = 'Change saved.';
         toolsRedirect('admin-tools.php');
