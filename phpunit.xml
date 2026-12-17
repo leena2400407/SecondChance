@@ -1,0 +1,8 @@
+
+<phpunit colors="true" verbose="true">
+    <testsuites>
+        <testsuite name="SecondChance">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
